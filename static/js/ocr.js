@@ -26,15 +26,10 @@
           confidence: s.confidence || 0
         }));
     }
-    // Prefer symbol text when present (preserves special chars like ? that word.text may drop)
+    // Keep OCR word text as source of truth; only fill from symbols when missing.
     let text = String(w.text || '').trim();
-    if (symbols && symbols.length) {
-      const symText = symbols.map(s => String(s.text || '')).join('');
-      if (symText.trim()) {
-        // Use symbols when they contain more/special info (e.g. currency symbols)
-        const hasSpecial = /[^\w\s.,:;'"()\-\/%]/.test(symText);
-        if (hasSpecial || !text) text = symText;
-      }
+    if (!text && symbols && symbols.length) {
+      text = symbols.map(s => String(s.text || '')).join('').trim();
     }
     const baseline = w.baseline ? (w.baseline.y0 + w.baseline.y1) / 2 : bbox.y1 - 2;
     return {
