@@ -814,14 +814,15 @@
           const orig = s.restore ? { left: s.restore.x, top: s.restore.y, width: s.restore.w, height: s.restore.h }
             : { left: Math.floor(s.word.left - 2), top: Math.floor(s.word.top - 2), width: Math.ceil(s.word.width + 4), height: Math.ceil(s.word.height + 4) };
           const destLeft = Math.floor(Math.min(orig.left, s.displayLeft));
-          const destTop = Math.floor(Math.min(orig.top, s.displayTop));
           const destRight = Math.ceil(Math.max(orig.left + orig.width, s.displayLeft + s.canvas.width));
-          const destBottom = Math.ceil(Math.max(orig.top + orig.height, s.displayTop + s.canvas.height));
+          // Keep vertical bounds tight to original word to avoid wiping neighboring lines/fields.
+          const cleanTop = Math.max(0, Math.floor(orig.top - 1));
+          const cleanBottom = Math.min(this.baseHeight, Math.ceil(orig.top + orig.height + 1));
           const cleanRect = {
             left: Math.max(0, destLeft - 1),
-            top: Math.max(0, destTop - 1),
+            top: cleanTop,
             width: Math.min(this.baseWidth - Math.max(0, destLeft - 1), Math.max(1, destRight - destLeft + 2)),
-            height: Math.min(this.baseHeight - Math.max(0, destTop - 1), Math.max(1, destBottom - destTop + 2))
+            height: Math.max(1, cleanBottom - cleanTop)
           };
           const uniform = this._isRegionUniform(off, cleanRect, s.word.bgColor || '#ffffff');
           let inpainted = null;
