@@ -684,7 +684,7 @@
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
       const padX = Math.max(6, Math.round(targetH * 0.25));
-      const padY = Math.max(2, Math.round(targetH * 0.12));
+      const padY = Math.max(3, Math.round(targetH * 0.18));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
         measure.font = makeFont(px);
@@ -701,23 +701,27 @@
       const font = makeFont(fontPx);
       measure.font = font;
       measure.textBaseline = 'alphabetic';
-      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI Symbol","Segoe UI","Nirmala UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
+      // Symbol-capable fallback (₹, etc.). Keep same size/weight.
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Nirmala UI","Segoe UI Symbol","Arial Unicode MS","Noto Sans","Arial",sans-serif'].join(' ');
+      const fallbackMeasure = document.createElement('canvas').getContext('2d');
+      fallbackMeasure.font = fallbackFont;
+      fallbackMeasure.textBaseline = 'alphabetic';
 
       const fontForChar = (ch) => {
         if (!ch) return font;
         if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return fallbackFont;
-        if (/[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch)) return fallbackFont;
         const w = measure.measureText(ch).width;
         if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return fallbackFont;
         return font;
       };
       const widthForChar = (ch) => {
+        if (ch === ' ') {
+          const sw = measure.measureText(' ').width;
+          return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
+        }
         const use = fontForChar(ch);
-        const mctx = document.createElement('canvas').getContext('2d');
-        mctx.font = use;
-        mctx.textBaseline = 'alphabetic';
+        const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(ch).width;
-        if (ch === ' ') return Math.max(fontPx * 0.28, w || fontPx * 0.32);
         return Math.max(1, w || fontPx * 0.55);
       };
 
