@@ -669,11 +669,13 @@
       const chars = Array.from(text);
       const targetH = Math.max(8, Number(s.word.height) || 16);
       const fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
-      const families = [s.word.fontName, s.word.serif ? 'Georgia, "Times New Roman", serif' : 'Arial, Helvetica, sans-serif', '"Segoe UI"', '"Noto Sans"', 'sans-serif'].filter(Boolean);
+      const families = ['Arial', 'Helvetica', '"Segoe UI"', '"Noto Sans"', 'sans-serif'];
+      if (s.word.fontName) families.unshift(s.word.fontName);
+      if (s.word.serif) families.unshift('Georgia', '"Times New Roman"', 'serif');
       const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
       const font = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', familyStr].join(' ');
 
-      const pad = Math.max(10, Math.round(targetH * 0.8));
+      const pad = Math.max(12, Math.round(targetH * 0.9));
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       measure.textBaseline = 'alphabetic';
@@ -681,9 +683,7 @@
       const positions = [pad];
       let x = pad;
       for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i];
-        const w = Math.max(1, measure.measureText(ch).width);
-        x += w;
+        x += Math.max(1, measure.measureText(chars[i]).width);
         positions.push(x);
       }
       const total = Math.max(1, x - pad);
