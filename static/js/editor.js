@@ -739,8 +739,11 @@
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
       const textH = ascent + descent;
-      // Center vertically in the original word box (more stable than noisy OCR baseline).
-      const baselineY = padY + Math.round((targetH - textH) / 2 + ascent);
+      // Prefer original baseline for exact vertical placement; fallback to centered.
+      const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > targetH * 0.3 && baselineFromTop < targetH * 1.6)
+        ? padY + Math.round(baselineFromTop)
+        : padY + Math.round((targetH - textH) / 2 + ascent);
 
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
