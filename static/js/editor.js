@@ -706,11 +706,17 @@
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
 
-      const isRupee = (ch) => ch === '\u20B9' || ch === '\u20A8';
+      const isRupee = (ch) => {
+        if (!ch) return false;
+        const cp = ch.codePointAt(0);
+        return cp === 0x20B9 || cp === 0x20A8;
+      };
       const normalizeChar = (ch) => {
-        if (ch === '\u20B9' || ch === '\u20A8') return '\u20B9';
-        // Common OCR/font fallbacks where rupee becomes a box/question/replacement char
-        if (ch === '?' || ch === '\uFFFD' || ch === '�' || ch === '¤' || ch === '\u25A1' || ch === '\u2610') {
+        if (!ch) return ch;
+        const cp = ch.codePointAt(0);
+        if (cp === 0x20B9 || cp === 0x20A8) return '\u20B9';
+        // keep chars as-is; only map obvious replacement box when surrounded by digits
+        if (cp === 0xFFFD || cp === 0x25A1 || cp === 0x2610 || cp === 0x25A0) {
           return /[0-9]/.test(text) ? '\u20B9' : ch;
         }
         return ch;
@@ -724,6 +730,16 @@
         if ((!isFinite(w) || w < 0.05) && String(c).trim()) return fallbackFont;
         return font;
       };
+      const getGlyphPatch = (ch) => {
+        const c = normalizeChar(ch);
+        if (!c || c === ' ') return null;
+        // prefer exact patch from this word's captured glyphs
+        if (Array.isArray(s.word.glyphs)) {
+          const local = s.word.glyphs.find(g => g && g.char === c && g.patch);
+          if (local) return local;
+        }
+        return this._findGlyph(c, s.word.fontKey, s.word.textColor);
+      };
       const widthForChar = (ch) => {
         const c = normalizeChar(ch);
         if (c === ' ') {
@@ -731,6 +747,13 @@
           return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
         }
         if (isRupee(c)) return Math.max(fontPx * 0.62, 8);
+        const patch = getGlyphPatch(c);
+        if (patch && patch.patch) {
+          // scale patch width to target height proportionally
+          const ph = Number(patch.height) || patch.patch.height || targetH;
+          const scale = targetH / Math.max(1, ph);
+          return Math.max(2, (Number(patch.advance) || patch.patch.width) * scale);
+        }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(c).width;
@@ -755,7 +778,7 @@
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingEnabled = false;
       ctx.fillStyle = s.word.textColor || '#222222';
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
@@ -773,13 +796,12 @@
         const raw = chars[i];
         const ch = normalizeChar(raw);
         const px = positions[i];
-                if (isRupee(ch)) {
-          // Always draw a visible rupee glyph (font glyph can be missing on some systems).
+        if (isRupee(ch)) {
           const rx = px;
           const ry = baselineY;
           const top = ry - fontPx * 0.78;
           const mid = ry - fontPx * 0.42;
-          const right = rx + Math.max(fontPx * 0.58, 6);
+          const right = rx + Math.max(fontPx * 0.56, 6);
           const stroke = Math.max(1, fontPx * 0.085);
           ctx.save();
           ctx.strokeStyle = s.word.textColor || '#222222';
@@ -801,6 +823,21 @@
           ctx.restore();
           continue;
         }
+
+        const patch = getGlyphPatch(ch);
+        if (patch && patch.patch) {
+          const ph = Number(patch.height) || patch.patch.height || targetH;
+          const scale = targetH / Math.max(1, ph);
+          const dw = Math.max(1, Math.round(patch.patch.width * scale));
+          const dh = Math.max(1, Math.round(patch.patch.height * scale));
+          const dx = Math.round(px - ((patch.originX || 0) * scale));
+          const dy = Math.round(baselineY - ((patch.baselineY || ph) * scale));
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(patch.patch, dx, dy, dw, dh);
+          continue;
+        }
+
+        ctx.imageSmoothingEnabled = true;
         ctx.font = fontForChar(ch);
         ctx.fillText(ch, px, baselineY);
       }
