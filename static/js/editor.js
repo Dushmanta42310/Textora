@@ -476,22 +476,45 @@
       this.glyphAtlas.forEach(g => {
         if (g.char !== ch) return;
         let score = g.fontKey === fontKey ? 0 : 100;
-        score += this._parseColorDistance(g.color, colorHint) * 0.1;
+        score += this._parseColorDistance(g.color, colorHint) * 0.08;
         score += Math.max(0, 60 - (g.score || 0)) * 0.2;
         if (score < bestScore) { bestScore = score; best = g; }
       });
+      // Recolor the copied glyph to the target text color while keeping its alpha/texture.
+      if (best && colorHint) {
+        const target = this._parseRgb(colorHint);
+        const srcColor = this._parseRgb(best.color);
+        if (target && srcColor && this._parseColorDistance(best.color, colorHint) > 12) {
+          const p = document.createElement('canvas');
+          p.width = best.patch.width; p.height = best.patch.height;
+          const ctx = p.getContext('2d');
+          ctx.drawImage(best.patch, 0, 0);
+          try {
+            const img = ctx.getImageData(0, 0, p.width, p.height);
+            const d = img.data;
+            for (let i = 0; i < d.length; i += 4) {
+              const a = d[i + 3]; if (!a) continue;
+              // preserve per-pixel luminance variation from original glyph
+              const lum = (d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114);
+              const srcLum = (srcColor[0] * 0.299 + srcColor[1] * 0.587 + srcColor[2] * 0.114) || 1;
+              const ratio = lum / srcLum;
+              d[i] = Math.max(0, Math.min(255, Math.round(target[0] * ratio)));
+              d[i + 1] = Math.max(0, Math.min(255, Math.round(target[1] * ratio)));
+              d[i + 2] = Math.max(0, Math.min(255, Math.round(target[2] * ratio)));
+            }
+            ctx.putImageData(img, 0, 0);
+            return Object.assign({}, best, { patch: p, color: colorHint, recolored: true });
+          } catch (e) { return best; }
+        }
+      }
       return best;
     },
 
     _synthesizeGlyph(ch, word, colorHint) {
       const size = Math.max(8, word.fontSize || word.height || 16);
       const families = [word.fontName, word.serif ? 'Georgia' : 'Arial', 'Arial', 'Times New Roman'].filter(Boolean);
-      const font = [
-        word.italic ? 'italic' : '',
-        word.bold ? 'bold' : '',
-        size + 'px',
-        '"' + (families[0] || 'Arial') + '", ' + families.slice(1).map(f => '"' + f + '"').join(', ')
-      ].filter(Boolean).join(' ');
+      const familyStr = families.map(f => '"' + f + '"').join(', ') || '"Arial"';
+      const font = [word.italic ? 'italic' : '', word.bold ? 'bold' : '', size + 'px', familyStr].filter(Boolean).join(' ');
       const pad = Math.max(4, Math.round(size * 0.35));
       const probe = document.createElement('canvas').getContext('2d');
       probe.font = font;
@@ -504,13 +527,35 @@
       patch.height = Math.ceil(ascent + descent + pad * 2);
       const ctx = patch.getContext('2d');
       ctx.font = font;
-      ctx.fillStyle = colorHint || '#222222';
+      ctx.fillStyle = colorHint || word.textColor || '#222222';
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
       ctx.imageSmoothingEnabled = true;
-      // slight alpha feathering to blend with photographed/AA text edges
-      ctx.globalAlpha = 0.98;
+      // Draw twice lightly to mimic rasterized edge weight.
+      ctx.globalAlpha = 0.92;
       ctx.fillText(ch, pad, pad + ascent);
+      ctx.globalAlpha = 0.35;
+      ctx.fillText(ch, pad, pad + ascent);
+
+      // Soften edges slightly so it blends into the image.
+      try {
+        const img = ctx.getImageData(0, 0, patch.width, patch.height);
+        const d = img.data;
+        const copy = new Uint8ClampedArray(d);
+        const w = patch.width, h = patch.height;
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const i = (y * w + x) * 4 + 3;
+            const a = copy[i];
+            if (a === 0 || a === 255) continue;
+            // feather only edge pixels
+            const avg = (copy[i - 4] + copy[i + 4] + copy[i - w * 4] + copy[i + w * 4] + a * 2) / 6;
+            d[i] = Math.round(avg);
+          }
+        }
+        ctx.putImageData(img, 0, 0);
+      } catch (e) {}
+
       return {
         char: ch,
         patch: patch,
