@@ -702,7 +702,7 @@
       measure.font = font;
       measure.textBaseline = 'alphabetic';
       // Symbol-capable fallback (₹, etc.). Keep same size/weight.
-      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI","Segoe UI Symbol","Arial Unicode MS","Noto Sans Devanagari","Noto Sans","Arial",sans-serif'].join(' ');
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI Symbol","Segoe UI","Arial Unicode MS","Noto Sans Devanagari","Noto Sans","Arial",sans-serif'].join(' ');
       const fallbackMeasure = document.createElement('canvas').getContext('2d');
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
