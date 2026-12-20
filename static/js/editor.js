@@ -729,10 +729,9 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Horizontal placement: center within original word box when text fits; left-anchor when it overflows.
-      const wordW = Number(s.word.width) || total;
+      // Anchor to original word left; user can add spaces/backspace to nudge position.
       const wordLeft = Number(s.word.left) || 0;
-      const textStartX = (total <= wordW) ? (wordLeft + (wordW - total) / 2) : wordLeft;
+      const textStartX = wordLeft;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
