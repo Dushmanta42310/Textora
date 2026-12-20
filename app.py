@@ -67,7 +67,8 @@ def ocr_detect():
                 confidence = 0.0
             width = int(data['width'][i])
             height = int(data['height'][i])
-            if confidence <= 20 or width < 4 or height < 6:
+            # Keep borderline/special-char tokens; frontend will do final filtering.
+            if width < 2 or height < 4:
                 continue
             regions.append({
                 'text': text,
