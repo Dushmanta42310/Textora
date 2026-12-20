@@ -703,6 +703,7 @@
         overlay.hidden = true;
         overlay.innerHTML = '<canvas id="stampEditCanvas"></canvas>' +
           '<div class="stamp-caret" id="stampCaret"></div>' +
+          '<button type="button" class="stamp-rupee-btn" id="stampRupeeBtn" title="Insert ?">?</button>' +
           '<textarea id="stampInput" aria-label="Edit text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>';
         document.getElementById('canvasStage').appendChild(overlay);
       }
@@ -710,7 +711,8 @@
         overlay: overlay,
         canvas: document.getElementById('stampEditCanvas'),
         caret: document.getElementById('stampCaret'),
-        input: document.getElementById('stampInput')
+        input: document.getElementById('stampInput'),
+        rupeeBtn: document.getElementById('stampRupeeBtn')
       };
     },
 
@@ -970,6 +972,10 @@
       caret.style.height = Math.max(12, targetH) + 'px';
       s.dom.input.style.left = (s.displayLeft + caretX) + 'px';
       s.dom.input.style.top = (s.displayTop + padY) + 'px';
+      if (s.dom.rupeeBtn) {
+        s.dom.rupeeBtn.style.left = (s.displayLeft + total + padX + 8) + 'px';
+        s.dom.rupeeBtn.style.top = (s.displayTop - 28) + 'px';
+      }
     },
 
     _moveStampCaret(delta) {
@@ -2218,18 +2224,28 @@
         dom.input.focus();
       });
 
+      const insertStampText = (value) => {
+        if (!self.stampEdit || !value) return;
+        const arr = Array.from(self.stampEdit.text);
+        const chars = Array.from(String(value));
+        arr.splice(self.stampEdit.caret, 0, ...chars);
+        self.stampEdit.text = arr.join('');
+        self.stampEdit.caret += chars.length;
+        self._renderStampEdit();
+        dom.input.focus();
+      };
       dom.input.addEventListener('input', () => {
         if (!self.stampEdit) return;
         const value = dom.input.value || '';
         if (value.length) {
-          const arr = Array.from(self.stampEdit.text);
-          arr.splice(self.stampEdit.caret, 0, ...Array.from(value));
-          self.stampEdit.text = arr.join('');
-          self.stampEdit.caret += Array.from(value).length;
-          self._renderStampEdit();
+          insertStampText(value);
         }
         dom.input.value = '';
       });
+      if (dom.rupeeBtn && !dom.rupeeBtn._bound) {
+        dom.rupeeBtn._bound = true;
+        dom.rupeeBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation(); insertStampText('₹'); });
+      }
     },
 
     _bindKeyboard() {

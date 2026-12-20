@@ -623,3 +623,6 @@ input[type="range"]:disabled { opacity: 0.5; cursor: not-allowed; }
 .stamp-caret { position: absolute; width: 2px; background: #C88E9C; pointer-events: none; animation: stamp-blink 1s step-end infinite; }
 .stamp-edit-overlay #stampInput { position: absolute; width: 2px; height: 2px; padding: 0; margin: 0; border: 0; opacity: 0; resize: none; overflow: hidden; }
 @keyframes stamp-blink { 50% { opacity: 0; } }
+
+.stamp-rupee-btn{position:absolute;z-index:8;pointer-events:auto;border:1px solid #d8c7cb;background:#fff;color:#7A4452;border-radius:6px;font-size:12px;line-height:1;padding:4px 6px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.08);}
+.stamp-rupee-btn:hover{background:#fbf3f5;}
