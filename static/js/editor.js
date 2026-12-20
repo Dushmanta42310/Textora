@@ -827,13 +827,15 @@
           const sw = measure.measureText(' ').width;
           return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
         }
-        if (isRupee(c)) return Math.max(fontPx * 0.62, 8);
         const patch = getGlyphPatch(c);
         if (patch && patch.patch) {
-          // scale patch width to target height proportionally
           const ph = Number(patch.height) || patch.patch.height || targetH;
           const scale = targetH / Math.max(1, ph);
           return Math.max(2, (Number(patch.advance) || patch.patch.width) * scale);
+        }
+        if (isRupee(c)) {
+          const w = fallbackMeasure.measureText('\u20B9').width;
+          return Math.max(fontPx * 0.45, w || fontPx * 0.6, 6);
         }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
@@ -898,30 +900,11 @@
             ctx.drawImage(rupeePatch.patch, dx, dy, dw, dh);
             continue;
           }
-          const rx = px;
-          const ry = baselineY;
-          const top = ry - fontPx * 0.78;
-          const mid = ry - fontPx * 0.42;
-          const right = rx + Math.max(fontPx * 0.56, 6);
-          const stroke = Math.max(1, fontPx * 0.085);
-          ctx.save();
-          ctx.strokeStyle = s.word.textColor || '#222222';
-          ctx.lineWidth = stroke;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(rx, top); ctx.lineTo(right, top);
-          ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(rx + fontPx * 0.02, top);
-          ctx.bezierCurveTo(rx + fontPx * 0.58, top + fontPx * 0.02, rx + fontPx * 0.58, mid - fontPx * 0.02, rx + fontPx * 0.2, mid);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.moveTo(rx + fontPx * 0.2, mid);
-          ctx.lineTo(right, ry);
-          ctx.stroke();
-          ctx.restore();
+          // Fallback: draw from font (no manual shape that can look messy).
+          ctx.imageSmoothingEnabled = true;
+          ctx.font = fallbackFont;
+          ctx.fillStyle = s.word.textColor || drawColor;
+          ctx.fillText('\u20B9', px, baselineY);
           continue;
         }
 
