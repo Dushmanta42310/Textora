@@ -871,7 +871,14 @@
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = s.word.textColor || '#222222';
+      const _bg = this._parseRgb(s.word.bgColor) || [255,255,255];
+      const _tx = this._parseRgb(s.word.textColor) || [34,34,34];
+      const _lumBg = 0.299*_bg[0]+0.587*_bg[1]+0.114*_bg[2];
+      const _lumTx = 0.299*_tx[0]+0.587*_tx[1]+0.114*_tx[2];
+      const drawColor = Math.abs(_lumBg-_lumTx) < 35 ? (_lumBg > 140 ? '#111111' : '#f5f5f5') : (s.word.textColor || '#222222');
+      s.word.textColor = drawColor;
+      ctx.fillStyle = drawColor;
+      ctx.strokeStyle = drawColor;
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
 
