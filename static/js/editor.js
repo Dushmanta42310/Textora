@@ -675,13 +675,10 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Keep original number position. If we auto-added a missing leading ? (OCR bbox started at number),
-      // shift start left by rupee width so digits stay in the same place.
+      // Auto-center edited text inside the original detected word box.
       const wordLeft = Number(s.word.left) || 0;
-      let textStartX = wordLeft;
-      if (s.word && s.word._leadingRupeeAdded && /^[\u20B9\u20A8?]/.test(text)) {
-        textStartX = wordLeft - widthForChar('\u20B9');
-      }
+      const wordW = Math.max(1, Number(s.word.width) || total);
+      const textStartX = wordLeft + ((wordW - total) / 2);
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
