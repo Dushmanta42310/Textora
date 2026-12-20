@@ -573,7 +573,7 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
-      const padPx = 2;
+      const padPx = 3;
       const rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
       const rw = Math.min(this.baseWidth - rx, Math.round(word.width + padPx * 2));
