@@ -686,17 +686,18 @@
       const chars = Array.from(s.text);
       const tracking = s.word.tracking || 0;
       const targetH = Math.max(8, Number(s.word.height) || Number(s.word.fontSize) || 16);
-      const targetFont = Math.max(8, Number(s.word.fontSize) || targetH);
-      const spaceW = Math.max(3, targetFont * 0.32);
+      const fontPx = Math.max(8, Number(s.word.fontSize) || Math.round(targetH * 0.82));
+      const baselineOffset = Math.max(fontPx * 0.6, Math.min(targetH + fontPx * 0.2, (Number(s.word.baseline) - Number(s.word.top)) || (fontPx * 0.85)));
+      const spaceW = Math.max(3, fontPx * 0.32);
+      const baseScale = targetH / Math.max(1, Number(s.word.height) || targetH);
       const glyphs = chars.map(ch => {
         if (ch === ' ') return null;
         return this._findGlyph(ch, s.word.fontKey, s.word.textColor) || this._synthesizeGlyph(ch, s.word, s.word.textColor);
       });
-      const scales = chars.map((ch, i) => {
+      const scales = chars.map((ch) => {
         if (ch === ' ') return 1;
-        const g = glyphs[i];
-        const gh = g.synthesized ? targetFont : (Number(g.height) || targetH);
-        return Math.max(0.6, Math.min(2, targetH / Math.max(1, gh)));
+        // Uniform scale keeps all chars in same word proportion (prevents 'o' becoming as tall as 'H').
+        return baseScale;
       });
       const advances = chars.map((ch, i) => {
         if (ch === ' ') return spaceW;
@@ -711,7 +712,9 @@
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      const baselineY = pad + targetH;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const baselineY = pad + baselineOffset;
       const positions = [];
       let x = pad;
       chars.forEach((ch, i) => {
@@ -732,7 +735,7 @@
       s.pad = pad;
       s.baselineY = baselineY;
       s.displayLeft = s.word.left - pad;
-      s.displayTop = s.word.baseline - baselineY;
+      s.displayTop = s.word.top - pad;
 
       const el = s.dom.canvas;
       el.width = cw;
@@ -747,10 +750,10 @@
 
       const caret = s.dom.caret;
       caret.style.left = (s.displayLeft + (positions[Math.min(s.caret, positions.length - 1)] || 0)) + 'px';
-      caret.style.top = (s.displayTop + baselineY - targetH) + 'px';
-      caret.style.height = Math.max(12, targetH * 1.1) + 'px';
+      caret.style.top = (s.displayTop + pad) + 'px';
+      caret.style.height = Math.max(12, targetH) + 'px';
       s.dom.input.style.left = (s.displayLeft + positions[Math.min(s.caret, positions.length - 1)]) + 'px';
-      s.dom.input.style.top = (s.displayTop + baselineY - targetH) + 'px';
+      s.dom.input.style.top = (s.displayTop + pad) + 'px';
     },
 
     _moveStampCaret(delta) {
