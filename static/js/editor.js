@@ -495,7 +495,7 @@
         overlay.hidden = true;
         overlay.innerHTML = '<canvas id="stampEditCanvas"></canvas>' +
           '<div class="stamp-caret" id="stampCaret"></div>' +
-          '<button type="button" class="stamp-rupee-btn" id="stampRupeeBtn" title="Insert ₹">₹</button>' +
+          '<button type="button" class="stamp-rupee-btn" id="stampRupeeBtn" title="Insert rupee symbol">₹</button>' +
           '<textarea id="stampInput" aria-label="Edit text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>';
         document.getElementById('canvasStage').appendChild(overlay);
       }
@@ -644,9 +644,10 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Left-anchor to original word start. User can add leading space / backspace to nudge.
+      // Center edited text over the original word box (keeps number/symbol aligned).
       const wordLeft = Number(s.word.left) || 0;
-      const textStartX = wordLeft;
+      const wordW = Math.max(1, Number(s.word.width) || total);
+      const textStartX = wordLeft + Math.max(0, (wordW - total) / 2);
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
@@ -756,8 +757,9 @@
       s.dom.input.style.left = (s.displayLeft + caretX) + 'px';
       s.dom.input.style.top = (s.displayTop + padY) + 'px';
       if (s.dom.rupeeBtn) {
-        s.dom.rupeeBtn.style.left = (s.displayLeft + total + padX + 8) + 'px';
-        s.dom.rupeeBtn.style.top = (s.displayTop - 28) + 'px';
+        const btnLeft = s.displayLeft + Math.max(0, (cw - 28) / 2);
+        s.dom.rupeeBtn.style.left = btnLeft + 'px';
+        s.dom.rupeeBtn.style.top = (s.displayTop - 30) + 'px';
       }
     },
 
