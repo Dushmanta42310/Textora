@@ -391,7 +391,7 @@
         word.glyphs = [];
         symbols.forEach((sym, symIndex) => {
           const ch = sym.text;
-          if (!ch || !ch.trim()) return;
+          if (!ch) return;
           const pad = Math.max(2, Math.round(sym.height * 0.06));
           const x0 = Math.max(bg.ix, Math.floor(sym.left - pad));
           const y0 = Math.max(bg.iy, Math.floor(sym.top - pad));
@@ -773,13 +773,13 @@
         const raw = chars[i];
         const ch = normalizeChar(raw);
         const px = positions[i];
-        if (isRupee(ch)) {
+                if (isRupee(ch)) {
           // Always draw a visible rupee glyph (font glyph can be missing on some systems).
           const rx = px;
           const ry = baselineY;
           const top = ry - fontPx * 0.78;
           const mid = ry - fontPx * 0.42;
-          const right = rx + Math.max(fontPx * 0.56, 6);
+          const right = rx + Math.max(fontPx * 0.58, 6);
           const stroke = Math.max(1, fontPx * 0.085);
           ctx.save();
           ctx.strokeStyle = s.word.textColor || '#222222';
@@ -789,7 +789,13 @@
           ctx.beginPath();
           ctx.moveTo(rx, top); ctx.lineTo(right, top);
           ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-          ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.52, top + fontPx * 0.06, rx + fontPx * 0.2, mid);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(rx + fontPx * 0.02, top);
+          ctx.bezierCurveTo(rx + fontPx * 0.58, top + fontPx * 0.02, rx + fontPx * 0.58, mid - fontPx * 0.02, rx + fontPx * 0.2, mid);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(rx + fontPx * 0.2, mid);
           ctx.lineTo(right, ry);
           ctx.stroke();
           ctx.restore();
