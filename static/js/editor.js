@@ -688,7 +688,7 @@
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
         measure.font = makeFont(px);
-        const mm = measure.measureText(text || 'Mg₹0123456789');
+        const mm = measure.measureText(text || 'Mg0123456789');
         const asc = Math.max(px * 0.7, mm.actualBoundingBoxAscent || px * 0.8);
         const desc = Math.max(0, mm.actualBoundingBoxDescent || px * 0.2);
         return { asc, desc, h: asc + desc };
@@ -701,13 +701,13 @@
       const font = makeFont(fontPx);
       measure.font = font;
       measure.textBaseline = 'alphabetic';
-      // Symbol-capable fallback (₹, etc.). Keep same size/weight.
       const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI Symbol","Noto Sans Devanagari","Mangal","Arial Unicode MS","Segoe UI","Arial",sans-serif'].join(' ');
       const fallbackMeasure = document.createElement('canvas').getContext('2d');
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
 
-      const forceFallback = (ch) => /[₹₨€£¥₩₱₹]/.test(ch);
+      const isRupee = (ch) => ch === '\u20B9' || ch === '\u20A8';
+      const forceFallback = (ch) => isRupee(ch) || /[\u20AC\u00A3\u00A5]/.test(ch);
       const fontForChar = (ch) => {
         if (!ch) return font;
         if (forceFallback(ch)) return fallbackFont;
@@ -720,6 +720,7 @@
           const sw = measure.measureText(' ').width;
           return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
         }
+        if (isRupee(ch)) return Math.max(fontPx * 0.62, 8);
         const use = fontForChar(ch);
         const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(ch).width;
@@ -730,9 +731,38 @@
       const positions = [padX];
       let x = padX;
       for (let i = 0; i < chars.length; i++) {
+        x += widthForChar(chars[i]);
+        positions.push(x);
+      }
+      const total = Math.max(1, x - padX);
+
+      // Left-anchor to original word start. User can add leading space / backspace to nudge.
+      const wordLeft = Number(s.word.left) || 0;
+      const textStartX = wordLeft;
+      const cw = Math.max(8, Math.ceil(total + padX * 2));
+      const chh = Math.max(8, Math.ceil(targetH + padY * 2));
+      const canvas = document.createElement('canvas');
+      canvas.width = cw;
+      canvas.height = chh;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = s.word.textColor || '#222222';
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+
+      const m = measure.measureText(text || 'Mg0123456789');
+      const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
+      const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
+      const textH = ascent + descent;
+      const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > targetH * 0.25 && baselineFromTop < targetH * 1.8)
+        ? padY + Math.round(baselineFromTop)
+        : padY + Math.round((targetH - textH) / 2 + ascent);
+
+      for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        if (ch === '₹') {
+        if (isRupee(ch)) {
           // Always draw a visible rupee glyph (font glyph can be missing on some systems).
           const rx = px;
           const ry = baselineY;
