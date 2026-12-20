@@ -707,9 +707,10 @@
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
 
+      const forceFallback = (ch) => (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥');
       const fontForChar = (ch) => {
         if (!ch) return font;
-        if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return fallbackFont;
+        if (forceFallback(ch)) return fallbackFont;
         const w = measure.measureText(ch).width;
         if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return fallbackFont;
         return font;
@@ -722,7 +723,9 @@
         const use = fontForChar(ch);
         const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(ch).width;
-        return Math.max(1, w || fontPx * 0.55);
+        // If fallback also gives ~0 width, give a sensible default so char still advances.
+        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return Math.max(fontPx * 0.55, 6);
+        return Math.max(1, w);
       };
 
       const positions = [padX];
