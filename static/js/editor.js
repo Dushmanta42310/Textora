@@ -567,7 +567,7 @@
         }
         if (isRupee(c)) {
           const w = fallbackMeasure.measureText('\u20B9').width;
-          return Math.max(fontPx * 0.45, w || fontPx * 0.6, 6);
+          return Math.max(fontPx * 0.56, w || 0, 6);
         }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
