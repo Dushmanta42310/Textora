@@ -427,7 +427,7 @@
         overlay.hidden = true;
         overlay.innerHTML = '<canvas id="stampEditCanvas"></canvas>' +
           '<div class="stamp-caret" id="stampCaret"></div>' +
-          '<button type="button" class="stamp-rupee-btn" id="stampRupeeBtn" title="Insert ?">?</button>' +
+          '<button type="button" class="stamp-rupee-btn" id="stampRupeeBtn" title="Insert ₹">₹</button>' +
           '<textarea id="stampInput" aria-label="Edit text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>';
         document.getElementById('canvasStage').appendChild(overlay);
       }
