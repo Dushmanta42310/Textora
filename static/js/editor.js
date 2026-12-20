@@ -451,32 +451,9 @@
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
       const padPx = 3;
-      // Include any leading symbol ink (e.g. ?) that OCR box missed, to avoid duplicate/mess.
-      let extraLeft = 0;
-      try {
-        const ctxProbe = source.getContext('2d', { willReadFrequently: true });
-        const look = Math.max(8, Math.round((Number(word.height) || 16) * 1.1));
-        const sx = Math.max(0, Math.floor(word.left - look));
-        const sy = Math.max(0, Math.floor(word.top - 1));
-        const sw = Math.max(1, Math.floor(word.left - sx));
-        const sh = Math.max(1, Math.floor((Number(word.height) || 16) + 2));
-        if (sw > 2 && sh > 2) {
-          const img = ctxProbe.getImageData(sx, sy, sw, sh).data;
-          const bg = this._parseRgb(colors.bgColor) || [255,255,255];
-          let minX = sw;
-          for (let y=0;y<sh;y++){
-            for (let x=0;x<sw;x++){
-              const i=(y*sw+x)*4;
-              const dr=img[i]-bg[0], dg=img[i+1]-bg[1], db=img[i+2]-bg[2];
-              if ((dr*dr+dg*dg+db*db) > 650) { if (x < minX) minX = x; }
-            }
-          }
-          if (minX < sw) extraLeft = Math.min(look, (sw - minX) + 2);
-        }
-      } catch (_) {}
-      const rx = Math.max(0, Math.round(word.left - extraLeft - padPx));
+      const rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
-      const rw = Math.min(this.baseWidth - rx, Math.round(word.width + extraLeft + padPx * 2));
+      const rw = Math.min(this.baseWidth - rx, Math.round(word.width + padPx * 2));
       const rh = Math.min(this.baseHeight - ry, Math.round(word.height + padPx * 2));
 
       // Save original pixels so cancel can restore.
