@@ -505,11 +505,19 @@
             ctx.restore();
           }
         }
+        // Store clean background patch for stable re-edits/cancel.
+        try {
+          const cleanPatch = document.createElement('canvas');
+          cleanPatch.width = rw; cleanPatch.height = rh;
+          cleanPatch.getContext('2d').drawImage(off, rx, ry, rw, rh, 0, 0, rw, rh);
+          word.cleanPatch = cleanPatch;
+          word.cleanPatchRect = { x: rx, y: ry, w: rw, h: rh };
+        } catch (_) {}
         // push history after we know edit will start (so undo returns to pre-edit)
         this.pushHistory();
         this.canvas.remove(hit);
         this._setBackgroundFromCanvas(off, () => {
-          this._startStampEdit(word, pointerEvent, { patch: originalPatch, x: rx, y: ry, w: rw, h: rh });
+          this._startStampEdit(word, pointerEvent, { patch: originalPatch, cleanPatch: word.cleanPatch, x: rx, y: ry, w: rw, h: rh });
           hit._ocrActivating = false;
         });
       })();
@@ -675,7 +683,7 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Auto-center edited text inside the original detected word box.
+      // Center text within the original detected word box.
       const wordLeft = Number(s.word.left) || 0;
       const wordW = Math.max(1, Number(s.word.width) || total);
       const textStartX = wordLeft + ((wordW - total) / 2);
@@ -830,16 +838,41 @@
             width: Math.min(this.baseWidth - Math.max(0, destLeft - 1), Math.max(1, destRight - destLeft + 2)),
             height: Math.max(1, cleanBottom - cleanTop)
           };
-          const uniform = this._isRegionUniform(off, cleanRect, s.word.bgColor || '#ffffff');
-          let inpainted = await this._inpaintRegions([cleanRect], 1);
-          if (inpainted) {
-            off = inpainted;
+          // Restore clean background for original word area, then clear any extra area the new render touches.
+          const ctx0 = off.getContext('2d');
+          if (s.restore && s.restore.cleanPatch) {
+            ctx0.drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
           } else {
-            const ctx = off.getContext('2d');
-            ctx.save();
-            ctx.fillStyle = s.word.bgColor || '#ffffff';
-            ctx.fillRect(cleanRect.left, cleanRect.top, cleanRect.width, cleanRect.height);
-            ctx.restore();
+            const uniform = this._isRegionUniform(off, orig, s.word.bgColor || '#ffffff');
+            let inpaintedOrig = await this._inpaintRegions([orig], 1);
+            if (inpaintedOrig) {
+              off = inpaintedOrig;
+            } else if (uniform) {
+              const c = off.getContext('2d');
+              c.save(); c.fillStyle = s.word.bgColor || '#ffffff'; c.fillRect(orig.left, orig.top, orig.width, orig.height); c.restore();
+            }
+          }
+          // Clear extra area outside original rect but covered by new stamp (when centered/shifted).
+          const extraRects = [];
+          const newRect = { left: Math.floor(s.displayLeft), top: Math.floor(s.displayTop), width: Math.ceil(s.canvas.width), height: Math.ceil(s.canvas.height) };
+          const intersects = (a,b)=>!(a.left+a.width<=b.left||b.left+b.width<=a.left||a.top+a.height<=b.top||b.top+b.height<=a.top);
+          if (intersects(newRect, orig) && (newRect.left < orig.left || newRect.left + newRect.width > orig.left + orig.width || newRect.top < orig.top || newRect.top + newRect.height > orig.top + orig.height)) {
+            // Simple safe approach: clean union rect background via inpaint/fill, but keep word area only.
+            // Rebuild by restoring original patch first (done), then fill only the non-overlapping slivers.
+            const slivers = [];
+            if (newRect.left < orig.left) slivers.push({left:newRect.left, top:cleanTop, width:orig.left-newRect.left, height:cleanRect.height});
+            if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:cleanTop, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:cleanRect.height});
+            for (const r of slivers) {
+              if (r.width <= 0 || r.height <= 0) continue;
+              const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
+              rr.width = Math.min(this.baseWidth-rr.left, rr.width);
+              rr.height = Math.min(this.baseHeight-rr.top, rr.height);
+              if (rr.width<=0||rr.height<=0) continue;
+              const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
+              let inp = await this._inpaintRegions([rr], 1);
+              if (inp) { off = inp; }
+              else if (uni) { const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore(); }
+            }
           }
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
           this._setBackgroundFromCanvas(off, () => {
