@@ -450,6 +450,7 @@
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
       // If OCR missed a leading rupee inside the detected number box, keep it in edit text.
+      let leadingRupeeAdded = false;
       try {
         const rawText = String(word.text || '').trim();
         if (rawText && !/^[\u20B9\u20A8?]/.test(rawText) && /^[0-9]/.test(rawText)) {
@@ -470,7 +471,11 @@
             }
           }
           const ratio = dark / Math.max(1,total);
-          if (ratio > 0.03 && ratio < 0.45) word.text = '\u20B9' + String(word.text || '');
+          if (ratio > 0.03 && ratio < 0.45) {
+            word.text = '\u20B9' + String(word.text || '');
+            leadingRupeeAdded = true;
+            word._leadingRupeeAdded = true;
+          }
         }
       } catch (_) {}
       const padPx = 3;
@@ -668,9 +673,19 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Keep original left anchor to prevent drift while typing/deleting.
+      // Stable center: center relative to original word box, but don't reflow anchor on every keystroke.
       const wordLeft = Number(s.word.left) || 0;
-      const textStartX = wordLeft;
+      const wordW = Math.max(1, Number(s.word.width) || total);
+      if (typeof s._anchorStartX !== 'number') {
+        s._anchorStartX = wordLeft + ((wordW - total) / 2);
+        s._anchorTotal = total;
+      }
+      // Keep anchor stable; only clamp so text stays near the word box.
+      let textStartX = s._anchorStartX;
+      const minStart = wordLeft - Math.max(4, wordW * 0.2);
+      const maxStart = wordLeft + Math.max(4, wordW * 0.8);
+      if (textStartX < minStart) textStartX = minStart;
+      if (textStartX > maxStart) textStartX = maxStart;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
