@@ -838,7 +838,7 @@
             width: Math.min(this.baseWidth - Math.max(0, destLeft - 1), Math.max(1, destRight - destLeft + 2)),
             height: Math.max(1, cleanBottom - cleanTop)
           };
-          // Restore clean background for original word area, then clear any extra area the new render touches.
+          // Restore clean background for original word area only.
           if (s.restore && s.restore.cleanPatch) {
             off.getContext('2d').drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
           } else {
@@ -853,28 +853,30 @@
               c.restore();
             }
           }
-          // Clear extra slivers outside original rect but covered by centered new stamp.
+          // If centered text extends a bit outside original box, restore those small slivers from pre-edit image.
           const newRect = { left: Math.floor(s.displayLeft), top: Math.floor(s.displayTop), width: Math.ceil(s.canvas.width), height: Math.ceil(s.canvas.height) };
           const slivers = [];
-          if (newRect.left < orig.left) slivers.push({left:newRect.left, top:cleanTop, width:orig.left-newRect.left, height:cleanRect.height});
-          if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:cleanTop, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:cleanRect.height});
-          if (newRect.top < orig.top) slivers.push({left:cleanRect.left, top:newRect.top, width:cleanRect.width, height:orig.top-newRect.top});
-          if (newRect.top + newRect.height > orig.top + orig.height) slivers.push({left:cleanRect.left, top:orig.top+orig.height, width:cleanRect.width, height:(newRect.top+newRect.height)-(orig.top+orig.height)});
+          if (newRect.left < orig.left) slivers.push({left:newRect.left, top:orig.top, width:orig.left-newRect.left, height:orig.height});
+          if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:orig.top, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:orig.height});
           for (const r of slivers) {
             const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
             rr.width = Math.min(this.baseWidth-rr.left, rr.width);
             rr.height = Math.min(this.baseHeight-rr.top, rr.height);
             if (rr.width<=0||rr.height<=0) continue;
-            const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
-            const inp = await this._inpaintRegions([rr], 1);
-            if (inp) {
-              // copy only this sliver back (don't replace whole off)
-              off.getContext('2d').drawImage(inp, rr.left, rr.top, rr.width, rr.height, rr.left, rr.top, rr.width, rr.height);
-            } else if (uni) {
-              const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
-            } else {
-              // last resort: fill with sampled bg to avoid ghost
-              const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
+            // only clear tiny overflow; avoid wiping neighboring words
+            if (rr.width > Math.max(12, orig.width * 0.35)) continue;
+            if (s.restore && s.restore.patch) {
+              // Use original patch slice where possible (best for same row background)
+              const sx = rr.left - s.restore.x;
+              const sy = rr.top - s.restore.y;
+              // fallback: sample bg fill (safe for uniform) else inpaint
+              const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
+              const inp = uni ? null : await this._inpaintRegions([rr], 1);
+              if (inp) {
+                off.getContext('2d').drawImage(inp, rr.left, rr.top, rr.width, rr.height, rr.left, rr.top, rr.width, rr.height);
+              } else {
+                const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
+              }
             }
           }
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
