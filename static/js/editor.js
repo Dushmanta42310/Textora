@@ -792,17 +792,20 @@
 
       const isRupee = (ch) => {
         if (!ch) return false;
+        if (ch === '?' || ch === '?') return true;
         const cp = ch.codePointAt(0);
         return cp === 0x20B9 || cp === 0x20A8;
       };
       const normalizeChar = (ch) => {
         if (!ch) return ch;
+        if (ch === '?' || ch === '?') return '\u20B9';
         const cp = ch.codePointAt(0);
         if (cp === 0x20B9 || cp === 0x20A8) return '\u20B9';
         // keep chars as-is; only map obvious replacement box when surrounded by digits
         if (cp === 0xFFFD || cp === 0x25A1 || cp === 0x2610 || cp === 0x25A0) {
           return /[0-9]/.test(text) ? '\u20B9' : ch;
         }
+        // some OCR outputs Rs/INR prefix as separate chars; keep normal
         return ch;
       };
       const forceFallback = (ch) => isRupee(ch) || /[\u20AC\u00A3\u00A5]/.test(ch);
@@ -819,10 +822,13 @@
         if (!c || c === ' ') return null;
         // prefer exact patch from this word's captured glyphs
         if (Array.isArray(s.word.glyphs)) {
-          const local = s.word.glyphs.find(g => g && g.char === c && g.patch);
+          const local = s.word.glyphs.find(g => g && (g.char === c || (isRupee(c) && isRupee(g.char))) && g.patch);
           if (local) return local;
         }
-        return this._findGlyph(c, s.word.fontKey, s.word.textColor);
+        const found = this._findGlyph(c, s.word.fontKey, s.word.textColor);
+        if (found) return found;
+        if (isRupee(c)) return this._findGlyph('\u20B9', s.word.fontKey, s.word.textColor) || this._findGlyph('?', s.word.fontKey, s.word.textColor);
+        return null;
       };
       const widthForChar = (ch) => {
         const c = normalizeChar(ch);
@@ -881,6 +887,19 @@
         const ch = normalizeChar(raw);
         const px = positions[i];
         if (isRupee(ch)) {
+          // Prefer original captured rupee patch (keeps original look) if available.
+          const rupeePatch = getGlyphPatch(ch);
+          if (rupeePatch && rupeePatch.patch) {
+            const ph = Number(rupeePatch.height) || rupeePatch.patch.height || targetH;
+            const scale = targetH / Math.max(1, ph);
+            const dw = Math.max(1, Math.round(rupeePatch.patch.width * scale));
+            const dh = Math.max(1, Math.round(rupeePatch.patch.height * scale));
+            const dx = Math.round(px - ((rupeePatch.originX || 0) * scale));
+            const dy = Math.round(baselineY - ((rupeePatch.baselineY || ph) * scale));
+            ctx.imageSmoothingEnabled = false;
+            ctx.drawImage(rupeePatch.patch, dx, dy, dw, dh);
+            continue;
+          }
           const rx = px;
           const ry = baselineY;
           const top = ry - fontPx * 0.78;
