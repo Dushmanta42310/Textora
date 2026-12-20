@@ -633,54 +633,56 @@
             continue;
           }
 
-          // Font fallback first.
-          ctx.imageSmoothingEnabled = true;
-          ctx.font = fallbackFont;
-          ctx.fillStyle = drawColor;
-          ctx.textBaseline = 'alphabetic';
-          ctx.fillText('\u20B9', px, baselineY);
-
-          // If font glyph is missing (tofu/zero render), draw a clean manual ?.
+          // Font fallback first (test offscreen to avoid double-draw mess).
+          let fontHasGlyph = false;
           try {
             const test = document.createElement('canvas');
-            test.width = Math.max(8, Math.ceil(fontPx));
-            test.height = Math.max(8, Math.ceil(fontPx * 1.2));
+            test.width = Math.max(10, Math.ceil(fontPx));
+            test.height = Math.max(10, Math.ceil(fontPx * 1.4));
             const tctx = test.getContext('2d');
             tctx.font = fallbackFont;
             tctx.textBaseline = 'alphabetic';
             tctx.fillStyle = '#000';
             tctx.clearRect(0,0,test.width,test.height);
-            tctx.fillText('\u20B9', 0, Math.ceil(fontPx * 0.9));
+            tctx.fillText('\u20B9', 1, Math.ceil(fontPx * 0.95));
             const td = tctx.getImageData(0,0,test.width,test.height).data;
             let ink = 0;
-            for (let pi=3; pi<td.length; pi+=4) if (td[pi] > 10) ink++;
-            if (ink < 8) {
-              const rx = px;
-              const ry = baselineY;
-              const top = ry - fontPx * 0.78;
-              const mid = ry - fontPx * 0.44;
-              const right = rx + Math.max(fontPx * 0.56, 6);
-              const stroke = Math.max(1, Math.round(fontPx * 0.08));
-              ctx.save();
-              ctx.strokeStyle = drawColor;
-              ctx.lineWidth = stroke;
-              ctx.lineCap = 'round';
-              ctx.lineJoin = 'round';
-              ctx.beginPath();
-              ctx.moveTo(rx, top); ctx.lineTo(right, top);
-              ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.moveTo(rx + fontPx * 0.02, top);
-              ctx.bezierCurveTo(rx + fontPx * 0.56, top + fontPx * 0.02, rx + fontPx * 0.56, mid - fontPx * 0.02, rx + fontPx * 0.22, mid);
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.moveTo(rx + fontPx * 0.22, mid);
-              ctx.lineTo(right, ry);
-              ctx.stroke();
-              ctx.restore();
-            }
-          } catch (_) {}
+            for (let pi=3; pi<td.length; pi+=4) if (td[pi] > 12) ink++;
+            fontHasGlyph = ink > 10;
+          } catch (_) { fontHasGlyph = true; }
+
+          if (fontHasGlyph) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.font = fallbackFont;
+            ctx.fillStyle = drawColor;
+            ctx.textBaseline = 'alphabetic';
+            ctx.fillText('\u20B9', px, baselineY);
+          } else {
+            const rx = px;
+            const ry = baselineY;
+            const top = ry - fontPx * 0.78;
+            const mid = ry - fontPx * 0.44;
+            const right = rx + Math.max(fontPx * 0.56, 6);
+            const stroke = Math.max(1, Math.round(fontPx * 0.08));
+            ctx.save();
+            ctx.strokeStyle = drawColor;
+            ctx.lineWidth = stroke;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(rx, top); ctx.lineTo(right, top);
+            ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(rx + fontPx * 0.02, top);
+            ctx.bezierCurveTo(rx + fontPx * 0.56, top + fontPx * 0.02, rx + fontPx * 0.56, mid - fontPx * 0.02, rx + fontPx * 0.22, mid);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(rx + fontPx * 0.22, mid);
+            ctx.lineTo(right, ry);
+            ctx.stroke();
+            ctx.restore();
+          }
           continue;
         }
 
