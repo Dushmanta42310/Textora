@@ -683,20 +683,20 @@
       const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
-      const padX = Math.max(10, Math.round(targetH * 0.6));
-      const padY = Math.max(2, Math.round(targetH * 0.15));
+      const padX = Math.max(8, Math.round(targetH * 0.35));
+      const padY = Math.max(2, Math.round(targetH * 0.12));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
         measure.font = makeFont(px);
         const mm = measure.measureText(text || 'Mg₹0123456789');
         const asc = Math.max(px * 0.7, mm.actualBoundingBoxAscent || px * 0.8);
         const desc = Math.max(0, mm.actualBoundingBoxDescent || px * 0.2);
-        return asc + desc;
+        return { asc, desc, h: asc + desc };
       };
-      let textH = fitProbe(fontPx);
-      if (textH > 0) {
-        const scale = Math.max(0.72, Math.min(1.35, (targetH * 0.94) / textH));
-        if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); textH = fitProbe(fontPx); }
+      let box = fitProbe(fontPx);
+      if (box.h > 0) {
+        const scale = Math.max(0.72, Math.min(1.25, (targetH * 0.92) / box.h));
+        if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); box = fitProbe(fontPx); }
       }
       const font = makeFont(fontPx);
       measure.font = font;
@@ -708,7 +708,6 @@
       const needsFallback = (ch) => {
         if (!ch) return false;
         if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return true;
-        // non-latin/common symbols often missing in detected font
         return /[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch);
       };
       for (let i = 0; i < chars.length; i++) {
@@ -739,11 +738,9 @@
       const m = measure.measureText(text || 'Mg₹0123456789');
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
-      textH = ascent + descent;
-      const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
-      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 2)
-        ? padY + Math.round(baselineFromTop)
-        : padY + Math.round((targetH - textH) / 2 + ascent);
+      const textH = ascent + descent;
+      // Center vertically in the original word box (more stable than noisy OCR baseline).
+      const baselineY = padY + Math.round((targetH - textH) / 2 + ascent);
 
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
