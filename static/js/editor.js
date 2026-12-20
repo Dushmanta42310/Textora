@@ -511,7 +511,7 @@
     },
 
     _synthesizeGlyph(ch, word, colorHint) {
-      const size = Math.max(8, word.fontSize || word.height || 16);
+      const size = Math.max(8, Number(word.fontSize) || Number(word.height) || 16);
       const families = [word.fontName, word.serif ? 'Georgia' : 'Arial', 'Arial', 'Times New Roman'].filter(Boolean);
       const familyStr = families.map(f => '"' + f + '"').join(', ') || '"Arial"';
       const font = [word.italic ? 'italic' : '', word.bold ? 'bold' : '', size + 'px', familyStr].filter(Boolean).join(' ');
@@ -531,13 +531,10 @@
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
       ctx.imageSmoothingEnabled = true;
-      // Draw twice lightly to mimic rasterized edge weight.
       ctx.globalAlpha = 0.92;
       ctx.fillText(ch, pad, pad + ascent);
       ctx.globalAlpha = 0.35;
       ctx.fillText(ch, pad, pad + ascent);
-
-      // Soften edges slightly so it blends into the image.
       try {
         const img = ctx.getImageData(0, 0, patch.width, patch.height);
         const d = img.data;
@@ -548,14 +545,12 @@
             const i = (y * w + x) * 4 + 3;
             const a = copy[i];
             if (a === 0 || a === 255) continue;
-            // feather only edge pixels
             const avg = (copy[i - 4] + copy[i + 4] + copy[i - w * 4] + copy[i + w * 4] + a * 2) / 6;
             d[i] = Math.round(avg);
           }
         }
         ctx.putImageData(img, 0, 0);
       } catch (e) {}
-
       return {
         char: ch,
         patch: patch,
@@ -691,7 +686,8 @@
       const chars = Array.from(s.text);
       const tracking = s.word.tracking || 0;
       const targetH = Math.max(8, Number(s.word.height) || Number(s.word.fontSize) || 16);
-      const spaceW = Math.max(3, targetH * 0.32);
+      const targetFont = Math.max(8, Number(s.word.fontSize) || targetH);
+      const spaceW = Math.max(3, targetFont * 0.32);
       const glyphs = chars.map(ch => {
         if (ch === ' ') return null;
         return this._findGlyph(ch, s.word.fontKey, s.word.textColor) || this._synthesizeGlyph(ch, s.word, s.word.textColor);
@@ -699,8 +695,8 @@
       const scales = chars.map((ch, i) => {
         if (ch === ' ') return 1;
         const g = glyphs[i];
-        const gh = Number(g.height) || g.patch.height || targetH;
-        return Math.max(0.6, Math.min(1.8, targetH / Math.max(1, gh)));
+        const gh = g.synthesized ? targetFont : (Number(g.height) || targetH);
+        return Math.max(0.6, Math.min(2, targetH / Math.max(1, gh)));
       });
       const advances = chars.map((ch, i) => {
         if (ch === ' ') return spaceW;
