@@ -707,24 +707,34 @@
       fallbackMeasure.textBaseline = 'alphabetic';
 
       const isRupee = (ch) => ch === '\u20B9' || ch === '\u20A8';
+      const normalizeChar = (ch) => {
+        if (ch === '\u20B9' || ch === '\u20A8') return '\u20B9';
+        // Common OCR/font fallbacks where rupee becomes a box/question/replacement char
+        if (ch === '?' || ch === '\uFFFD' || ch === '�' || ch === '¤' || ch === '\u25A1' || ch === '\u2610') {
+          return /[0-9]/.test(text) ? '\u20B9' : ch;
+        }
+        return ch;
+      };
       const forceFallback = (ch) => isRupee(ch) || /[\u20AC\u00A3\u00A5]/.test(ch);
       const fontForChar = (ch) => {
-        if (!ch) return font;
-        if (forceFallback(ch)) return fallbackFont;
-        const w = measure.measureText(ch).width;
-        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return fallbackFont;
+        const c = normalizeChar(ch);
+        if (!c) return font;
+        if (forceFallback(c)) return fallbackFont;
+        const w = measure.measureText(c).width;
+        if ((!isFinite(w) || w < 0.05) && String(c).trim()) return fallbackFont;
         return font;
       };
       const widthForChar = (ch) => {
-        if (ch === ' ') {
+        const c = normalizeChar(ch);
+        if (c === ' ') {
           const sw = measure.measureText(' ').width;
           return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
         }
-        if (isRupee(ch)) return Math.max(fontPx * 0.62, 8);
-        const use = fontForChar(ch);
+        if (isRupee(c)) return Math.max(fontPx * 0.62, 8);
+        const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
-        const w = mctx.measureText(ch).width;
-        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return Math.max(fontPx * 0.6, 8);
+        const w = mctx.measureText(c).width;
+        if ((!isFinite(w) || w < 0.05) && String(c).trim()) return Math.max(fontPx * 0.6, 8);
         return Math.max(1, w);
       };
 
@@ -760,7 +770,8 @@
         : padY + Math.round((targetH - textH) / 2 + ascent);
 
       for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i];
+        const raw = chars[i];
+        const ch = normalizeChar(raw);
         const px = positions[i];
         if (isRupee(ch)) {
           // Always draw a visible rupee glyph (font glyph can be missing on some systems).
