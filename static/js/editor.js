@@ -684,7 +684,7 @@
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
       const padX = Math.max(6, Math.round(targetH * 0.25));
-      const padY = Math.max(3, Math.round(targetH * 0.18));
+      const padY = Math.max(4, Math.round(targetH * 0.2));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
         measure.font = makeFont(px);
@@ -695,14 +695,14 @@
       };
       let box = fitProbe(fontPx);
       if (box.h > 0) {
-        const scale = Math.max(0.72, Math.min(1.2, (targetH * 0.92) / box.h));
+        const scale = Math.max(0.72, Math.min(1.15, (targetH * 0.9) / box.h));
         if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); box = fitProbe(fontPx); }
       }
       const font = makeFont(fontPx);
       measure.font = font;
       measure.textBaseline = 'alphabetic';
       // Symbol-capable fallback (₹, etc.). Keep same size/weight.
-      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Nirmala UI","Segoe UI Symbol","Arial Unicode MS","Noto Sans","Arial",sans-serif'].join(' ');
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI","Segoe UI Symbol","Arial Unicode MS","Noto Sans Devanagari","Noto Sans","Arial",sans-serif'].join(' ');
       const fallbackMeasure = document.createElement('canvas').getContext('2d');
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
