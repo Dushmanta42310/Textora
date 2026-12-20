@@ -449,6 +449,30 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
+      // If OCR missed a leading rupee inside the detected number box, keep it in edit text.
+      try {
+        const rawText = String(word.text || '').trim();
+        if (rawText && !/^[\u20B9\u20A8?]/.test(rawText) && /^[0-9]/.test(rawText)) {
+          const ctx = source.getContext('2d', { willReadFrequently: true });
+          const sx = Math.max(0, Math.floor(word.left));
+          const sy = Math.max(0, Math.floor(word.top));
+          const sw = Math.max(1, Math.floor(Math.min(word.width, Math.max(6, (word.height || 16) * 0.9))));
+          const sh = Math.max(1, Math.floor(word.height || 16));
+          const img = ctx.getImageData(sx, sy, sw, sh).data;
+          const bg = this._parseRgb(colors.bgColor) || [255,255,255];
+          let dark = 0, total = 0;
+          for (let y = 0; y < sh; y++) {
+            for (let x = 0; x < sw; x++) {
+              const i = (y * sw + x) * 4;
+              const dr = img[i]-bg[0], dg = img[i+1]-bg[1], db = img[i+2]-bg[2];
+              if ((dr*dr+dg*dg+db*db) > 650) dark++;
+              total++;
+            }
+          }
+          const ratio = dark / Math.max(1,total);
+          if (ratio > 0.03 && ratio < 0.45) word.text = '\u20B9' + String(word.text || '');
+        }
+      } catch (_) {}
       const padPx = 3;
       const rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
@@ -644,10 +668,9 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Center edited text over the original word box (keeps number/symbol aligned).
+      // Keep original left anchor to prevent drift while typing/deleting.
       const wordLeft = Number(s.word.left) || 0;
-      const wordW = Math.max(1, Number(s.word.width) || total);
-      const textStartX = wordLeft + Math.max(0, (wordW - total) / 2);
+      const textStartX = wordLeft;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
