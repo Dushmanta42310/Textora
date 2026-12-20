@@ -3,6 +3,7 @@ Pillow>=10.0.0
 opencv-python>=4.8.0
 numpy>=1.24.0
 pytesseract>=0.3.10
+gunicorn>=21.2.0
 # Optional (preferred OCR, heavier install). Uncomment if you want PaddleOCR:
 # paddleocr>=2.7.0
 # paddlepaddle>=2.5.0
