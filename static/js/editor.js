@@ -450,24 +450,10 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
-      // Preserve an existing leading rupee symbol that OCR may miss, without mutating layout.
-      const leading = this._captureLeadingRupee(source, word, colors);
-      if (leading && leading.patch) {
-        word.leadingRupeePatch = leading.patch;
-        if (!/^[\u20B9\u20A8?]/.test(String(word.text || ''))) {
-          word.text = '\u20B9' + String(word.text || '');
-          if (Array.isArray(word.symbols)) word.symbols = [{ text:'\u20B9', left:leading.rect.left, top:leading.rect.top, width:leading.rect.width, height:leading.rect.height, baseline:word.baseline, confidence:95 }].concat(word.symbols);
-        }
-      }
       const padPx = 3;
-      let rx = Math.max(0, Math.round(word.left - padPx));
+      const rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
-      let rightEdge = Math.round(word.left + word.width + padPx);
-      if (leading && leading.rect) {
-        rx = Math.max(0, Math.min(rx, Math.round(leading.rect.left - padPx)));
-        rightEdge = Math.max(rightEdge, Math.round(leading.rect.left + leading.rect.width + padPx));
-      }
-      const rw = Math.min(this.baseWidth - rx, rightEdge - rx);
+      const rw = Math.min(this.baseWidth - rx, Math.round(word.width + padPx * 2));
       const rh = Math.min(this.baseHeight - ry, Math.round(word.height + padPx * 2));
 
       // Save original pixels so cancel can restore.
