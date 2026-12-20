@@ -665,56 +665,56 @@
     _renderStampEdit() {
       const s = this.stampEdit;
       if (!s) return;
-      const chars = Array.from(s.text);
-      const tracking = s.word.tracking || 0;
-      const targetH = Math.max(8, Number(s.word.height) || Number(s.word.fontSize) || 16);
-      const fontPx = Math.max(8, Number(s.word.fontSize) || Math.round(targetH * 0.82));
-      const baselineOffset = Math.max(fontPx * 0.6, Math.min(targetH + fontPx * 0.2, (Number(s.word.baseline) - Number(s.word.top)) || (fontPx * 0.85)));
-      const spaceW = Math.max(3, fontPx * 0.32);
-      const baseScale = targetH / Math.max(1, Number(s.word.height) || targetH);
-      const glyphs = chars.map(ch => {
-        if (ch === ' ') return null;
-        return this._findGlyph(ch, s.word.fontKey, s.word.textColor) || this._synthesizeGlyph(ch, s.word, s.word.textColor);
-      });
-      const scales = chars.map(() => baseScale);
-      const advances = chars.map((ch, i) => {
-        if (ch === ' ') return spaceW;
-        const g = glyphs[i];
-        return Math.max(2, (Number(g.advance) || g.patch.width) * scales[i]);
-      });
-      const total = advances.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
-      const pad = Math.max(8, Math.round(targetH * 0.75));
+      const text = String(s.text || '');
+      const chars = Array.from(text);
+      const targetH = Math.max(8, Number(s.word.height) || 16);
+      const fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
+      // Use a normal font stack; sample color from original word. Crisp, no per-glyph bitmap scaling.
+      const families = [s.word.fontName, s.word.serif ? 'Georgia, Times New Roman, serif' : 'Arial, Helvetica, sans-serif', 'sans-serif'].filter(Boolean);
+      const familyStr = families.map(f => f.indexOf(',') >= 0 ? f : '"' + f + '"').join(', ');
+      const font = [s.word.italic ? 'italic' : '', s.word.bold ? '700' : '400', fontPx + 'px', familyStr].filter(Boolean).join(' ');
+
+      const pad = Math.max(8, Math.round(targetH * 0.5));
+      const measure = document.createElement('canvas').getContext('2d');
+      measure.font = font;
+      measure.textBaseline = 'alphabetic';
+
+      // Build positions using actual font metrics for the current text (keeps same size for all chars).
+      const positions = [pad];
+      let x = pad;
+      for (let i = 0; i < chars.length; i++) {
+        const w = Math.max(1, measure.measureText(chars[i]).width);
+        x += w;
+        positions.push(x);
+      }
+      const total = x - pad;
       const cw = Math.max(8, Math.ceil(total + pad * 2));
       const chh = Math.max(8, Math.ceil(targetH + pad * 2));
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = false; // avoid blur/noise on crisp UI text
-      const baselineY = pad + baselineOffset;
-      const positions = [];
-      let x = pad;
-      chars.forEach((ch, i) => {
-        positions.push(x);
-        if (ch !== ' ') {
-          const g = glyphs[i];
-          const sc = scales[i];
-          const dw = Math.max(1, Math.round(g.patch.width * sc));
-          const dh = Math.max(1, Math.round(g.patch.height * sc));
-          const dx = Math.round(x - (g.originX * sc));
-          const dy = Math.round(baselineY - (g.baselineY * sc));
-          ctx.drawImage(g.patch, dx, dy, dw, dh);
-        }
-        x += advances[i] + tracking;
-      });
-      positions.push(x);
+      ctx.imageSmoothingEnabled = true;
+      ctx.font = font;
+      ctx.fillStyle = s.word.textColor || '#222222';
+      ctx.textBaseline = 'alphabetic';
+      ctx.textAlign = 'left';
+
+      // Center text vertically inside original word box.
+      const m = measure.measureText(text || 'Mg');
+      const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
+      const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
+      const textH = ascent + descent;
+      const baselineY = pad + Math.round((targetH - textH) / 2 + ascent);
+
+      ctx.fillText(text, pad, baselineY);
 
       s.canvas = canvas;
       s.positions = positions;
       s.pad = pad;
       s.baselineY = baselineY;
-      s.displayLeft = s.word.left - pad;
-      s.displayTop = s.word.top - pad;
+      s.displayLeft = Math.round(s.word.left - pad);
+      s.displayTop = Math.round(s.word.top - pad);
 
       const el = s.dom.canvas;
       el.width = cw;
@@ -724,15 +724,15 @@
       el.style.width = cw + 'px';
       el.style.height = chh + 'px';
       const ctxEl = el.getContext('2d');
-      ctxEl.imageSmoothingEnabled = false;
       ctxEl.clearRect(0, 0, cw, chh);
       ctxEl.drawImage(canvas, 0, 0);
 
+      const caretX = positions[Math.min(s.caret, positions.length - 1)] || pad;
       const caret = s.dom.caret;
-      caret.style.left = (s.displayLeft + (positions[Math.min(s.caret, positions.length - 1)] || 0)) + 'px';
+      caret.style.left = (s.displayLeft + caretX) + 'px';
       caret.style.top = (s.displayTop + pad) + 'px';
       caret.style.height = Math.max(12, targetH) + 'px';
-      s.dom.input.style.left = (s.displayLeft + positions[Math.min(s.caret, positions.length - 1)]) + 'px';
+      s.dom.input.style.left = (s.displayLeft + caretX) + 'px';
       s.dom.input.style.top = (s.displayTop + pad) + 'px';
     },
 
