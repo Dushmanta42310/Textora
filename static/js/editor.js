@@ -429,10 +429,10 @@
       } catch (_) { return null; }
     },
 
-    activateDetectedWord(hit, pointerEvent) {
+    async activateDetectedWord(hit, pointerEvent) {
       if (!hit || !hit.ocrWord || !this.imageLoaded) return;
       if (hit._ocrActivating) return;
-      if (this.stampEdit) this.commitStampEdit();
+      if (this.stampEdit) await this.commitStampEdit({ skipRescan: true });
       hit._ocrActivating = true;
       const word = hit.ocrWordData || Object.assign({
         baseline: (hit.ocrWord.top || 0) + (hit.ocrWord.height || 16) - 2,
@@ -821,81 +821,68 @@
       this._renderStampEdit();
     },
 
-    _commitStampEdit(cancel) {
+    async _commitStampEdit(cancel, opts) {
+      if (this._stampCommitting) return;
       if (!this.stampEdit) return;
+      this._stampCommitting = true;
       const s = this.stampEdit;
       this.stampEdit = null;
       s.dom.overlay.hidden = true;
+      const options = opts || {};
 
       const changed = String(s.text) !== String(s.originalText || '');
       if (!cancel && changed && s.canvas) {
-        (async () => {
-          let off = this._getBackgroundCanvas();
-          if (!off) return;
-          // Clean original word area + new stamp area (prevents overlap/ghost edges).
-          const orig = s.restore ? { left: s.restore.x, top: s.restore.y, width: s.restore.w, height: s.restore.h }
-            : { left: Math.floor(s.word.left - 2), top: Math.floor(s.word.top - 2), width: Math.ceil(s.word.width + 4), height: Math.ceil(s.word.height + 4) };
-          const destLeft = Math.floor(Math.min(orig.left, s.displayLeft));
-          const destRight = Math.ceil(Math.max(orig.left + orig.width, s.displayLeft + s.canvas.width));
-          // Keep vertical bounds tight to original word to avoid wiping neighboring lines/fields.
-          const cleanTop = Math.max(0, Math.floor(orig.top - 1));
-          const cleanBottom = Math.min(this.baseHeight, Math.ceil(orig.top + orig.height + 1));
-          const cleanRect = {
-            left: Math.max(0, destLeft - 1),
-            top: cleanTop,
-            width: Math.min(this.baseWidth - Math.max(0, destLeft - 1), Math.max(1, destRight - destLeft + 2)),
-            height: Math.max(1, cleanBottom - cleanTop)
-          };
-          // Restore clean background for original word area only.
-          if (s.restore && s.restore.cleanPatch) {
-            off.getContext('2d').drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
+        let off = this._getBackgroundCanvas();
+        if (!off) return;
+        // Clean original word area + new stamp area (prevents overlap/ghost edges).
+        const orig = s.restore ? { left: s.restore.x, top: s.restore.y, width: s.restore.w, height: s.restore.h }
+          : { left: Math.floor(s.word.left - 2), top: Math.floor(s.word.top - 2), width: Math.ceil(s.word.width + 4), height: Math.ceil(s.word.height + 4) };
+        // Restore clean background for original word area only.
+        if (s.restore && s.restore.cleanPatch) {
+          off.getContext('2d').drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
+        } else {
+          const uniformOrig = this._isRegionUniform(off, orig, s.word.bgColor || '#ffffff');
+          const inpaintedOrig = await this._inpaintRegions([orig], 1);
+          if (inpaintedOrig) {
+            off = inpaintedOrig;
+          } else if (uniformOrig) {
+            const c = off.getContext('2d');
+            c.save(); c.fillStyle = s.word.bgColor || '#ffffff';
+            c.fillRect(orig.left, orig.top, orig.width, orig.height);
+            c.restore();
+          }
+        }
+        // If centered text extends a bit outside original box, clear only tiny slivers.
+        const newRect = { left: Math.floor(s.displayLeft), top: Math.floor(s.displayTop), width: Math.ceil(s.canvas.width), height: Math.ceil(s.canvas.height) };
+        const slivers = [];
+        if (newRect.left < orig.left) slivers.push({left:newRect.left, top:orig.top, width:orig.left-newRect.left, height:orig.height});
+        if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:orig.top, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:orig.height});
+        for (const r of slivers) {
+          const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
+          rr.width = Math.min(this.baseWidth-rr.left, rr.width);
+          rr.height = Math.min(this.baseHeight-rr.top, rr.height);
+          if (rr.width<=0||rr.height<=0) continue;
+          if (rr.width > Math.max(12, orig.width * 0.35)) continue;
+          const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
+          const inp = uni ? null : await this._inpaintRegions([rr], 1);
+          if (inp) {
+            off.getContext('2d').drawImage(inp, rr.left, rr.top, rr.width, rr.height, rr.left, rr.top, rr.width, rr.height);
           } else {
-            const uniformOrig = this._isRegionUniform(off, orig, s.word.bgColor || '#ffffff');
-            const inpaintedOrig = await this._inpaintRegions([orig], 1);
-            if (inpaintedOrig) {
-              off = inpaintedOrig;
-            } else if (uniformOrig) {
-              const c = off.getContext('2d');
-              c.save(); c.fillStyle = s.word.bgColor || '#ffffff';
-              c.fillRect(orig.left, orig.top, orig.width, orig.height);
-              c.restore();
-            }
+            const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
           }
-          // If centered text extends a bit outside original box, restore those small slivers from pre-edit image.
-          const newRect = { left: Math.floor(s.displayLeft), top: Math.floor(s.displayTop), width: Math.ceil(s.canvas.width), height: Math.ceil(s.canvas.height) };
-          const slivers = [];
-          if (newRect.left < orig.left) slivers.push({left:newRect.left, top:orig.top, width:orig.left-newRect.left, height:orig.height});
-          if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:orig.top, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:orig.height});
-          for (const r of slivers) {
-            const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
-            rr.width = Math.min(this.baseWidth-rr.left, rr.width);
-            rr.height = Math.min(this.baseHeight-rr.top, rr.height);
-            if (rr.width<=0||rr.height<=0) continue;
-            // only clear tiny overflow; avoid wiping neighboring words
-            if (rr.width > Math.max(12, orig.width * 0.35)) continue;
-            if (s.restore && s.restore.patch) {
-              // Use original patch slice where possible (best for same row background)
-              const sx = rr.left - s.restore.x;
-              const sy = rr.top - s.restore.y;
-              // fallback: sample bg fill (safe for uniform) else inpaint
-              const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
-              const inp = uni ? null : await this._inpaintRegions([rr], 1);
-              if (inp) {
-                off.getContext('2d').drawImage(inp, rr.left, rr.top, rr.width, rr.height, rr.left, rr.top, rr.width, rr.height);
-              } else {
-                const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
-              }
-            }
-          }
-          off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
+        }
+        off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
+        await new Promise((resolve) => {
           this._setBackgroundFromCanvas(off, () => {
             this.canvas.requestRenderAll();
             this.pushHistory();
             AppUI.onSelectionChanged(null);
             AppUI.refreshDetectedList();
-            if (window.OCR && OCR.detectText) OCR.detectText({ auto: true });
+            if (!options.skipRescan && window.OCR && OCR.detectText) OCR.detectText({ auto: true });
+            resolve();
           });
-        })();
+        });
+        this._stampCommitting = false;
         return;
       }
 
@@ -904,23 +891,27 @@
         const off = this._getBackgroundCanvas();
         if (off) {
           off.getContext('2d').drawImage(s.restore.patch, s.restore.x, s.restore.y);
-          this._setBackgroundFromCanvas(off, () => {
-            // restore the word hit
-            this._reAddWordHit(s.word);
-            this.canvas.requestRenderAll();
-            // drop the pre-edit history entry we pushed on activation
-            if (this.historyIndex > 0 && this.history.length > this.historyIndex) {
-              this.history.pop();
-              this.historyIndex = this.history.length - 1;
-              AppUI.updateHistoryButtons(this.canUndo(), this.canRedo());
-            }
-            AppUI.refreshDetectedList();
+          await new Promise((resolve) => {
+            this._setBackgroundFromCanvas(off, () => {
+              this._reAddWordHit(s.word);
+              this.canvas.requestRenderAll();
+              // drop the pre-edit history entry we pushed on activation
+              if (this.historyIndex > 0 && this.history.length > this.historyIndex) {
+                this.history.pop();
+                this.historyIndex = this.history.length - 1;
+                AppUI.updateHistoryButtons(this.canUndo(), this.canRedo());
+              }
+              AppUI.refreshDetectedList();
+              resolve();
+            });
           });
+          this._stampCommitting = false;
           return;
         }
       }
       AppUI.onSelectionChanged(null);
       AppUI.refreshDetectedList();
+      this._stampCommitting = false;
     },
 
     _reAddWordHit(word) {
@@ -938,8 +929,8 @@
       this.canvas.add(hit);
     },
 
-    cancelStampEdit() { this._commitStampEdit(true); },
-    commitStampEdit() { this._commitStampEdit(false); },
+    async cancelStampEdit() { return this._commitStampEdit(true); },
+    async commitStampEdit(opts) { return this._commitStampEdit(false, opts); },
 
     _caretIndexFor(textObject, fraction) {
       const text = String(textObject.text || '');
