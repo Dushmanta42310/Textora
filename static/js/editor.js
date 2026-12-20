@@ -683,18 +683,10 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Center text within original word box, clamped so it never spills into neighbors.
+      // Always center text within the original detected word box.
       const wordLeft = Number(s.word.left) || 0;
       const wordW = Math.max(1, Number(s.word.width) || total);
-      let textStartX = wordLeft + ((wordW - total) / 2);
-      const minX = wordLeft;
-      const maxX = wordLeft + Math.max(0, wordW - total);
-      if (total <= wordW) {
-        textStartX = Math.max(minX, Math.min(maxX, textStartX));
-      } else {
-        // If replacement is wider, keep left edge anchored to avoid drifting into next field.
-        textStartX = wordLeft;
-      }
+      const textStartX = wordLeft + ((wordW - total) / 2);
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
