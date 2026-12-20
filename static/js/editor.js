@@ -361,6 +361,76 @@
       return Math.max(-3, Math.min(6, isFinite(median) ? median : 0));
     },
 
+    _captureLeadingRupee(sourceCanvas, word, colors) {
+      try {
+        const raw = String(word.text || '');
+        const hasRupee = /^[\u20B9\u20A8?]/.test(raw);
+        const looksNumeric = /[0-9]/.test(raw);
+        // Only attempt when text already indicates rupee OR number is missing a likely currency symbol.
+        if (!hasRupee && !looksNumeric) return null;
+        if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && isFinite(g.width) && (g.char === '\u20B9' || g.char === '?' || g.char === '\u20A8'))) return null;
+        const leftBound = Number(word.left) || 0;
+        const topBound = Number(word.top) || 0;
+        const h = Math.max(6, Number(word.height) || 16);
+        const lookW = Math.max(8, Math.round(h * 0.9));
+        const sx = Math.max(0, Math.floor(leftBound - lookW));
+        const sy = Math.max(0, Math.floor(topBound - 2));
+        const sw = Math.max(4, Math.floor(leftBound - sx));
+        const sh = Math.max(4, Math.floor(h + 4));
+        if (sw < 4 || sh < 4) return null;
+        const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+        const img = ctx.getImageData(sx, sy, sw, sh);
+        const d = img.data;
+        const bg = this._parseRgb(colors && colors.bgColor) || [255,255,255];
+        let minX=sw,minY=sh,maxX=-1,maxY=-1,solid=0;
+        for (let y=0;y<sh;y++){
+          for (let x=0;x<sw;x++){
+            const i=(y*sw+x)*4;
+            const dr=d[i]-bg[0], dg=d[i+1]-bg[1], db=d[i+2]-bg[2];
+            const dist=Math.sqrt(dr*dr+dg*dg+db*db);
+            if (dist > 24) { solid++; if(x<minX)minX=x; if(x>maxX)maxX=x; if(y<minY)minY=y; if(y>maxY)maxY=y; }
+          }
+        }
+        if (maxX < 0 || solid < 8) return null;
+        minX=Math.max(0,minX-1); minY=Math.max(0,minY-1); maxX=Math.min(sw-1,maxX+1); maxY=Math.min(sh-1,maxY+1);
+        const pw=maxX-minX+1, ph=maxY-minY+1;
+        const fillRatio = solid / Math.max(1, pw*ph);
+        if (!(pw >= 3 && ph >= Math.max(6, sh * 0.35) && pw <= Math.max(12, sw) && fillRatio < 0.8)) return null;
+
+        const patch = document.createElement('canvas');
+        patch.width = pw; patch.height = ph;
+        const pctx = patch.getContext('2d');
+        const out = pctx.createImageData(pw, ph);
+        for (let y=0;y<ph;y++){
+          for (let x=0;x<pw;x++){
+            const si=((minY+y)*sw + (minX+x))*4;
+            const di=(y*pw+x)*4;
+            const r=d[si],g=d[si+1],b=d[si+2];
+            const dr=r-bg[0],dg=g-bg[1],db=b-bg[2];
+            const dist=Math.sqrt(dr*dr+dg*dg+db*db);
+            const alpha=Math.max(0,Math.min(1,(dist-18)/35));
+            out.data[di]=r; out.data[di+1]=g; out.data[di+2]=b; out.data[di+3]=Math.round(alpha*255);
+          }
+        }
+        pctx.putImageData(out,0,0);
+        return {
+          patch: {
+            char: '\u20B9',
+            patch,
+            originX: 0,
+            originY: 0,
+            baselineY: (Number(word.baseline) - (sy + minY)) || ph,
+            advance: pw + 1,
+            height: ph,
+            fontKey: word.fontKey || '|',
+            color: colors.textColor || '#222222',
+            score: 95
+          },
+          rect: { left: sx + minX, top: sy + minY, width: pw, height: ph }
+        };
+      } catch (_) { return null; }
+    },
+
     activateDetectedWord(hit, pointerEvent) {
       if (!hit || !hit.ocrWord || !this.imageLoaded) return;
       if (hit._ocrActivating) return;
@@ -381,10 +451,24 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
+      // Preserve an existing leading rupee symbol that OCR may miss, without mutating layout.
+      const leading = this._captureLeadingRupee(source, word, colors);
+      if (leading && leading.patch) {
+        word.leadingRupeePatch = leading.patch;
+        if (!/^[\u20B9\u20A8?]/.test(String(word.text || ''))) {
+          word.text = '\u20B9' + String(word.text || '');
+          if (Array.isArray(word.symbols)) word.symbols = [{ text:'\u20B9', left:leading.rect.left, top:leading.rect.top, width:leading.rect.width, height:leading.rect.height, baseline:word.baseline, confidence:95 }].concat(word.symbols);
+        }
+      }
       const padPx = 3;
-      const rx = Math.max(0, Math.round(word.left - padPx));
+      let rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
-      const rw = Math.min(this.baseWidth - rx, Math.round(word.width + padPx * 2));
+      let rightEdge = Math.round(word.left + word.width + padPx);
+      if (leading && leading.rect) {
+        rx = Math.max(0, Math.min(rx, Math.round(leading.rect.left - padPx)));
+        rightEdge = Math.max(rightEdge, Math.round(leading.rect.left + leading.rect.width + padPx));
+      }
+      const rw = Math.min(this.baseWidth - rx, rightEdge - rx);
       const rh = Math.min(this.baseHeight - ry, Math.round(word.height + padPx * 2));
 
       // Save original pixels so cancel can restore.
@@ -537,7 +621,7 @@
       };
       const getGlyphPatch = (ch) => {
         const c = normalizeChar(ch);
-        // Don't use bitmap patches for rupee (source of messy overlays). Use font glyph instead.
+        // Never use bitmap patches for rupee (caused messy overlays).
         if (!c || c === ' ' || isRupee(c)) return null;
         if (Array.isArray(s.word.glyphs)) {
           const local = s.word.glyphs.find(g => g && g.char === c && g.patch);
@@ -559,7 +643,7 @@
         }
         if (isRupee(c)) {
           const w = fallbackMeasure.measureText('\u20B9').width;
-          return Math.max(w || fontPx * 0.6, fontPx * 0.55, 6);
+          return Math.max(w || 0, fontPx * 0.56, 6);
         }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
@@ -624,7 +708,38 @@
           continue;
         }
 
-        // Rupee/symbol/normal chars: draw with font (no hand-drawn shapes).
+        if (isRupee(ch)) {
+          const measured = fallbackMeasure.measureText('\u20B9').width;
+          if (measured && measured > 0.5) {
+            ctx.imageSmoothingEnabled = true;
+            ctx.font = fallbackFont;
+            ctx.fillStyle = drawColor;
+            ctx.fillText('\u20B9', px, baselineY);
+          } else {
+            // Clean single-stroke fallback only when font truly lacks ?.
+            const rx = px;
+            const ry = baselineY;
+            const top = ry - fontPx * 0.78;
+            const mid = ry - fontPx * 0.44;
+            const right = rx + Math.max(fontPx * 0.56, 6);
+            const stroke = Math.max(1, Math.round(fontPx * 0.08));
+            ctx.save();
+            ctx.strokeStyle = drawColor;
+            ctx.lineWidth = stroke;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(rx, top); ctx.lineTo(right, top);
+            ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
+            ctx.moveTo(rx + fontPx * 0.02, top);
+            ctx.bezierCurveTo(rx + fontPx * 0.56, top + fontPx * 0.02, rx + fontPx * 0.56, mid - fontPx * 0.02, rx + fontPx * 0.22, mid);
+            ctx.lineTo(right, ry);
+            ctx.stroke();
+            ctx.restore();
+          }
+          continue;
+        }
+
         ctx.imageSmoothingEnabled = true;
         ctx.font = fontForChar(ch);
         ctx.fillStyle = drawColor;
