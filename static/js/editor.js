@@ -364,16 +364,21 @@
     _restoreLeadingSymbol(sourceCanvas, word, colors) {
       try {
         const raw = String(word.text || '');
-        if (!/^[\u20B9\u20A8?]/.test(raw)) return; // targeted: preserve rupee when OCR misses glyph
+        const hasRupee = /^[\u20B9\u20A8?]/.test(raw);
+        const looksNumeric = /[0-9]/.test(raw);
+        // capture when OCR already saw rupee OR when number likely had a currency symbol just before it
+        if (!hasRupee && !looksNumeric) return;
         // If a rupee glyph was already captured, don't add another.
-        if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && (g.char === '\u20B9' || g.char === '?'))) return;
+        if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && (g.char === '\u20B9' || g.char === '?' || g.char === '\u20A8'))) return;
 
         // Look at a small strip left of the first detected symbol/word box.
         const first = (word.symbols && word.symbols[0]) ? word.symbols[0] : { left: word.left, top: word.top, width: Math.max(2, word.width * 0.2), height: word.height };
-        const sx = Math.max(0, Math.floor(first.left - Math.max(6, word.height * 0.9)));
-        const sy = Math.max(0, Math.floor(word.top - 2));
-        const sw = Math.max(4, Math.floor(first.left - sx + 2));
-        const sh = Math.max(4, Math.floor(word.height + 4));
+        const lookW = Math.max(8, Math.round((Number(word.height) || 16) * (hasRupee ? 1.0 : 0.9)));
+        const sx = Math.max(0, Math.floor((Number(first.left) || word.left) - lookW));
+        const sy = Math.max(0, Math.floor((Number(word.top) || 0) - 2));
+        const sw = Math.max(4, Math.floor((Number(first.left) || word.left) - sx + 2));
+        const sh = Math.max(4, Math.floor((Number(word.height) || 16) + 4));
+        if (sw < 4 || sh < 4) return;
         const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
         const img = ctx.getImageData(sx, sy, sw, sh);
         const d = img.data;
@@ -384,18 +389,24 @@
             const i=(y*sw+x)*4;
             const dr=d[i]-bg[0], dg=d[i+1]-bg[1], db=d[i+2]-bg[2];
             const dist = Math.sqrt(dr*dr+dg*dg+db*db);
-            if (dist > 28) {
+            if (dist > 24) {
               solid++;
               if (x<minX) minX=x; if (x>maxX) maxX=x;
               if (y<minY) minY=y; if (y>maxY) maxY=y;
             }
           }
         }
-        if (solid < 12 || maxX < 0) return;
+        if (maxX < 0) return;
         const pad = 1;
         minX = Math.max(0, minX-pad); minY = Math.max(0, minY-pad);
         maxX = Math.min(sw-1, maxX+pad); maxY = Math.min(sh-1, maxY+pad);
         const pw = maxX-minX+1, ph = maxY-minY+1;
+        const area = pw * ph;
+        const fillRatio = solid / Math.max(1, area);
+        // Heuristic: symbol-like blob (not empty, not a full border/noise)
+        const plausibleSymbol = pw >= 3 && ph >= Math.max(6, sh * 0.35) && pw <= Math.max(10, sw * 0.95) && solid >= 10 && fillRatio < 0.75;
+        if (!hasRupee && !plausibleSymbol) return;
+        if (hasRupee && solid < 8) return;
         if (pw < 3 || ph < 3) return;
 
         const patch = document.createElement('canvas');
@@ -409,7 +420,7 @@
             const r=d[si], g=d[si+1], b=d[si+2];
             const dr=r-bg[0], dg=g-bg[1], db=b-bg[2];
             const dist=Math.sqrt(dr*dr+dg*dg+db*db);
-            const alpha = Math.max(0, Math.min(1, (dist - 20) / 35));
+            const alpha = Math.max(0, Math.min(1, (dist - 18) / 35));
             out.data[di]=r; out.data[di+1]=g; out.data[di+2]=b; out.data[di+3]=Math.round(alpha*255);
           }
         }
@@ -424,7 +435,7 @@
           height: ph,
           fontKey: word.fontKey || '|',
           color: colors.textColor || '#222222',
-          score: 90,
+          score: 95,
           capturedLeading: true
         };
         word.glyphs = Array.isArray(word.glyphs) ? word.glyphs : [];
@@ -436,9 +447,15 @@
           word.left = symLeft;
           word.width = (Number(word.width)||0) + diff;
           if (Array.isArray(word.symbols)) {
-            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 90 });
+            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 95 });
           }
-          word.text = '\u20B9' + String(word.text || '').replace(/^[\u20B9\u20A8?]/,'');
+          word.text = '\u20B9' + String(word.text || '').replace(/^[\u20B9\u20A8?\s]+/,'');
+        } else if (!hasRupee) {
+          // keep text consistent so stamp edit shows the symbol
+          if (Array.isArray(word.symbols)) {
+            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 95 });
+          }
+          word.text = '\u20B9' + String(word.text || '');
         }
       } catch (e) {}
     },
