@@ -92,11 +92,40 @@
             .filter(w => {
               if (!w || !w.text) return false;
               const conf = Number(w.confidence) || 0;
-              // keep low-confidence but real words/symbols; discard obvious noise
-              if (conf < 5 && w.text.length <= 1) return false;
-              if (w.width < 2 || w.height < 4) return false;
+              const isSymbol = /[^\p{L}\p{N}\s]/u.test(w.text);
+              // keep symbols/special chars even when OCR confidence is low
+              if (conf < 5 && w.text.length <= 1 && !isSymbol) return false;
+              if (w.width < 2 || w.height < 3) return false;
               return true;
             });
+
+          // Add standalone special-char symbols that Tesseract didn't include as words.
+          const rawSymbols = (res && res.data && Array.isArray(res.data.symbols)) ? res.data.symbols : [];
+          const overlaps = (a, b) => {
+            const ax2 = a.left + a.width, ay2 = a.top + a.height;
+            const bx2 = b.left + b.width, by2 = b.top + b.height;
+            const ix = Math.max(0, Math.min(ax2, bx2) - Math.max(a.left, b.left));
+            const iy = Math.max(0, Math.min(ay2, by2) - Math.max(a.top, b.top));
+            return (ix * iy) > Math.min(a.width * a.height, b.width * b.height) * 0.35;
+          };
+          rawSymbols.forEach(sym => {
+            const t = String((sym && sym.text) || '').trim();
+            if (!t || !/[^\p{L}\p{N}\s]/u.test(t)) return;
+            const b = sym.bbox || {};
+            const item = {
+              text: t,
+              left: Number(b.x0 || 0), top: Number(b.y0 || 0),
+              width: Math.max(1, Number(b.x1 || 0) - Number(b.x0 || 0)),
+              height: Math.max(1, Number(b.y1 || 0) - Number(b.y0 || 0)),
+              confidence: Number(sym.confidence) || 0,
+              symbols: null, baseline: null,
+              fontKey: 'sym||0|false|false', fontName: '', fontSize: 0,
+              bold: false, italic: false, serif: false, monospace: false
+            };
+            if (item.width < 2 || item.height < 3) return;
+            if (items.some(w => overlaps(w, item))) return;
+            items.push(item);
+          });
           this.lastResults = items;
           this.renderResults(items, auto);
           if (!auto) {

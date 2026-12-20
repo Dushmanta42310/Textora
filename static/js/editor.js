@@ -248,7 +248,6 @@
       this.clearDetectedHits();
       const silent = !!(options && options.silent);
       this.detectedWords = items.slice();
-      this._buildGlyphAtlas(items);
       let count = 0;
 
       items.forEach((item, idx) => {
@@ -612,7 +611,7 @@
           const local = s.word.glyphs.find(g => g && g.char === c && g.patch);
           if (local) return local;
         }
-        return this._findGlyph(c, s.word.fontKey, s.word.textColor);
+        return null;
       };
       const widthForChar = (ch) => {
         const c = normalizeChar(ch);
