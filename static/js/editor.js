@@ -453,11 +453,11 @@
       let leadingRupeeAdded = false;
       try {
         const rawText = String(word.text || '').trim();
-        if (rawText && !/^[\u20B9\u20A8?]/.test(rawText) && /^[0-9]/.test(rawText)) {
+        if (rawText && !/^[\u20B9\u20A8?]/.test(rawText) && /[0-9]/.test(rawText)) {
           const ctx = source.getContext('2d', { willReadFrequently: true });
           const sx = Math.max(0, Math.floor(word.left));
           const sy = Math.max(0, Math.floor(word.top));
-          const sw = Math.max(1, Math.floor(Math.min(word.width, Math.max(6, (word.height || 16) * 0.9))));
+          const sw = Math.max(1, Math.floor(Math.min(word.width, Math.max(8, (word.height || 16) * 1.1))));
           const sh = Math.max(1, Math.floor(word.height || 16));
           const img = ctx.getImageData(sx, sy, sw, sh).data;
           const bg = this._parseRgb(colors.bgColor) || [255,255,255];
@@ -466,12 +466,12 @@
             for (let x = 0; x < sw; x++) {
               const i = (y * sw + x) * 4;
               const dr = img[i]-bg[0], dg = img[i+1]-bg[1], db = img[i+2]-bg[2];
-              if ((dr*dr+dg*dg+db*db) > 650) dark++;
+              if ((dr*dr+dg*dg+db*db) > 500) dark++;
               total++;
             }
           }
           const ratio = dark / Math.max(1,total);
-          if (ratio > 0.03 && ratio < 0.45) {
+          if (ratio > 0.01 && ratio < 0.55) {
             word.text = '\u20B9' + String(word.text || '');
             leadingRupeeAdded = true;
             word._leadingRupeeAdded = true;
@@ -673,19 +673,9 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Stable center: center relative to original word box, but don't reflow anchor on every keystroke.
+      // Anchor to original detected word position (prevents right-shift).
       const wordLeft = Number(s.word.left) || 0;
-      const wordW = Math.max(1, Number(s.word.width) || total);
-      if (typeof s._anchorStartX !== 'number') {
-        s._anchorStartX = wordLeft + ((wordW - total) / 2);
-        s._anchorTotal = total;
-      }
-      // Keep anchor stable; only clamp so text stays near the word box.
-      let textStartX = s._anchorStartX;
-      const minStart = wordLeft - Math.max(4, wordW * 0.2);
-      const maxStart = wordLeft + Math.max(4, wordW * 0.8);
-      if (textStartX < minStart) textStartX = minStart;
-      if (textStartX > maxStart) textStartX = maxStart;
+      const textStartX = wordLeft;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
