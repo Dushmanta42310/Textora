@@ -573,11 +573,11 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
-      const rx = Math.max(0, word.left - 2);
-      const ry = Math.max(0, word.top - 2);
-      const insertRoom = Math.max(8, Math.round(word.height * 0.7));
-      const rw = Math.min(this.baseWidth - rx, word.width + 4 + insertRoom);
-      const rh = Math.min(this.baseHeight - ry, word.height + 4);
+      const padPx = 2;
+      const rx = Math.max(0, Math.round(word.left - padPx));
+      const ry = Math.max(0, Math.round(word.top - padPx));
+      const rw = Math.min(this.baseWidth - rx, Math.round(word.width + padPx * 2));
+      const rh = Math.min(this.baseHeight - ry, Math.round(word.height + padPx * 2));
 
       // Save original pixels so cancel can restore.
       const originalPatch = document.createElement('canvas');
@@ -585,7 +585,7 @@
       originalPatch.getContext('2d').drawImage(source, rx, ry, rw, rh, 0, 0, rw, rh);
 
       (async () => {
-        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 2);
+        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 1);
         if (!off) {
           off = document.createElement('canvas');
           off.width = source.width; off.height = source.height;
@@ -669,25 +669,24 @@
       const chars = Array.from(text);
       const targetH = Math.max(8, Number(s.word.height) || 16);
       const fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
-      // Use a normal font stack; sample color from original word. Crisp, no per-glyph bitmap scaling.
-      const families = [s.word.fontName, s.word.serif ? 'Georgia, Times New Roman, serif' : 'Arial, Helvetica, sans-serif', 'Noto Sans', 'sans-serif'].filter(Boolean);
-      const familyStr = families.map(f => f.indexOf(',') >= 0 || f.indexOf('"') >= 0 ? f : '"' + f + '"').join(', ');
-      const font = [s.word.italic ? 'italic' : '', s.word.bold ? '700' : '400', fontPx + 'px', familyStr].filter(Boolean).join(' ');
+      const families = [s.word.fontName, s.word.serif ? 'Georgia, "Times New Roman", serif' : 'Arial, Helvetica, sans-serif', '"Segoe UI"', '"Noto Sans"', 'sans-serif'].filter(Boolean);
+      const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
+      const font = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', familyStr].join(' ');
 
-      const pad = Math.max(10, Math.round(targetH * 0.7));
+      const pad = Math.max(10, Math.round(targetH * 0.8));
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       measure.textBaseline = 'alphabetic';
 
-      // Build positions using actual font metrics for the current text (keeps same size for all chars).
       const positions = [pad];
       let x = pad;
       for (let i = 0; i < chars.length; i++) {
-        const w = Math.max(1, measure.measureText(chars[i]).width);
+        const ch = chars[i];
+        const w = Math.max(1, measure.measureText(ch).width);
         x += w;
         positions.push(x);
       }
-      const total = x - pad;
+      const total = Math.max(1, x - pad);
       const cw = Math.max(8, Math.ceil(total + pad * 2));
       const chh = Math.max(8, Math.ceil(targetH + pad * 2));
       const canvas = document.createElement('canvas');
@@ -700,14 +699,13 @@
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
 
-      // Place text using original baseline when available; fallback to centered in word box.
-      const m = measure.measureText(text || 'Mg₹');
+      const m = measure.measureText(text || 'Mg₹0123456789');
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
       const textH = ascent + descent;
       const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
-      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 1.8)
-        ? pad + baselineFromTop
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 2)
+        ? pad + Math.round(baselineFromTop)
         : pad + Math.round((targetH - textH) / 2 + ascent);
 
       ctx.fillText(text, pad, baselineY);
@@ -720,8 +718,7 @@
       s.displayTop = Math.round(s.word.top - pad);
 
       const el = s.dom.canvas;
-      el.width = cw;
-      el.height = chh;
+      el.width = cw; el.height = chh;
       el.style.left = s.displayLeft + 'px';
       el.style.top = s.displayTop + 'px';
       el.style.width = cw + 'px';
