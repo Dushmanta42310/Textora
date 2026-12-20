@@ -683,7 +683,7 @@
       const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
-      const padX = Math.max(6, Math.round(targetH * 0.25));
+      const padX = Math.max(4, Math.round(targetH * 0.2));
       const padY = Math.max(4, Math.round(targetH * 0.2));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
@@ -702,12 +702,12 @@
       measure.font = font;
       measure.textBaseline = 'alphabetic';
       // Symbol-capable fallback (₹, etc.). Keep same size/weight.
-      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI Symbol","Segoe UI","Arial Unicode MS","Noto Sans Devanagari","Noto Sans","Arial",sans-serif'].join(' ');
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Nirmala UI","Segoe UI Symbol","Noto Sans Devanagari","Mangal","Arial Unicode MS","Segoe UI","Arial",sans-serif'].join(' ');
       const fallbackMeasure = document.createElement('canvas').getContext('2d');
       fallbackMeasure.font = fallbackFont;
       fallbackMeasure.textBaseline = 'alphabetic';
 
-      const forceFallback = (ch) => (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥');
+      const forceFallback = (ch) => /[₹₨€£¥₩₱₹]/.test(ch);
       const fontForChar = (ch) => {
         if (!ch) return font;
         if (forceFallback(ch)) return fallbackFont;
@@ -723,8 +723,7 @@
         const use = fontForChar(ch);
         const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(ch).width;
-        // If fallback also gives ~0 width, give a sensible default so char still advances.
-        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return Math.max(fontPx * 0.55, 6);
+        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return Math.max(fontPx * 0.6, 8);
         return Math.max(1, w);
       };
 
@@ -736,11 +735,9 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Center within original word box when text fits; left-anchor when it overflows.
-      // Leading/trailing spaces in text naturally shift placement (so space/backspace can nudge).
+      // Left-anchor to original word start. User can add leading space / backspace to nudge.
       const wordLeft = Number(s.word.left) || 0;
-      const wordW = Number(s.word.width) || total;
-      const textStartX = (total <= wordW) ? Math.round(wordLeft + ((wordW - total) / 2)) : wordLeft;
+      const textStartX = wordLeft;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
@@ -763,8 +760,31 @@
 
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
+        const px = positions[i];
+        if (ch === '₹') {
+          // Always draw ₹ via manual glyph to guarantee visibility across fonts.
+          const rx = px;
+          const ry = baselineY;
+          const top = ry - fontPx * 0.78;
+          const mid = ry - fontPx * 0.42;
+          const right = rx + fontPx * 0.58;
+          const stroke = Math.max(1, fontPx * 0.085);
+          ctx.save();
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.lineWidth = stroke;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(rx, top); ctx.lineTo(right, top);
+          ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
+          ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.52, top + fontPx * 0.05, rx + fontPx * 0.2, mid);
+          ctx.lineTo(right, ry);
+          ctx.stroke();
+          ctx.restore();
+          continue;
+        }
         ctx.font = fontForChar(ch);
-        ctx.fillText(ch, positions[i], baselineY);
+        ctx.fillText(ch, px, baselineY);
       }
 
       s.canvas = canvas;
