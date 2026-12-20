@@ -361,6 +361,88 @@
       return Math.max(-3, Math.min(6, isFinite(median) ? median : 0));
     },
 
+    _restoreLeadingSymbol(sourceCanvas, word, colors) {
+      try {
+        const raw = String(word.text || '');
+        if (!/^[\u20B9\u20A8?]/.test(raw)) return; // targeted: preserve rupee when OCR misses glyph
+        // If a rupee glyph was already captured, don't add another.
+        if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && (g.char === '\u20B9' || g.char === '?'))) return;
+
+        // Look at a small strip left of the first detected symbol/word box.
+        const first = (word.symbols && word.symbols[0]) ? word.symbols[0] : { left: word.left, top: word.top, width: Math.max(2, word.width * 0.2), height: word.height };
+        const sx = Math.max(0, Math.floor(first.left - Math.max(6, word.height * 0.9)));
+        const sy = Math.max(0, Math.floor(word.top - 2));
+        const sw = Math.max(4, Math.floor(first.left - sx + 2));
+        const sh = Math.max(4, Math.floor(word.height + 4));
+        const ctx = sourceCanvas.getContext('2d', { willReadFrequently: true });
+        const img = ctx.getImageData(sx, sy, sw, sh);
+        const d = img.data;
+        const bg = this._parseRgb(colors && colors.bgColor) || [255,255,255];
+        let minX=sw, minY=sh, maxX=-1, maxY=-1, solid=0;
+        for (let y=0; y<sh; y++) {
+          for (let x=0; x<sw; x++) {
+            const i=(y*sw+x)*4;
+            const dr=d[i]-bg[0], dg=d[i+1]-bg[1], db=d[i+2]-bg[2];
+            const dist = Math.sqrt(dr*dr+dg*dg+db*db);
+            if (dist > 28) {
+              solid++;
+              if (x<minX) minX=x; if (x>maxX) maxX=x;
+              if (y<minY) minY=y; if (y>maxY) maxY=y;
+            }
+          }
+        }
+        if (solid < 12 || maxX < 0) return;
+        const pad = 1;
+        minX = Math.max(0, minX-pad); minY = Math.max(0, minY-pad);
+        maxX = Math.min(sw-1, maxX+pad); maxY = Math.min(sh-1, maxY+pad);
+        const pw = maxX-minX+1, ph = maxY-minY+1;
+        if (pw < 3 || ph < 3) return;
+
+        const patch = document.createElement('canvas');
+        patch.width = pw; patch.height = ph;
+        const pctx = patch.getContext('2d');
+        const out = pctx.createImageData(pw, ph);
+        for (let y=0; y<ph; y++) {
+          for (let x=0; x<pw; x++) {
+            const si=((minY+y)*sw + (minX+x))*4;
+            const di=(y*pw+x)*4;
+            const r=d[si], g=d[si+1], b=d[si+2];
+            const dr=r-bg[0], dg=g-bg[1], db=b-bg[2];
+            const dist=Math.sqrt(dr*dr+dg*dg+db*db);
+            const alpha = Math.max(0, Math.min(1, (dist - 20) / 35));
+            out.data[di]=r; out.data[di+1]=g; out.data[di+2]=b; out.data[di+3]=Math.round(alpha*255);
+          }
+        }
+        pctx.putImageData(out,0,0);
+        const entry = {
+          char: '\u20B9',
+          patch,
+          originX: 0,
+          originY: 0,
+          baselineY: (Number(word.baseline) - (sy + minY)) || ph,
+          advance: pw + 1,
+          height: ph,
+          fontKey: word.fontKey || '|',
+          color: colors.textColor || '#222222',
+          score: 90,
+          capturedLeading: true
+        };
+        word.glyphs = Array.isArray(word.glyphs) ? word.glyphs : [];
+        word.glyphs.unshift(entry);
+        // also adjust word left/width so we don't erase symbol area unexpectedly when editing
+        const symLeft = sx + minX;
+        if (symLeft < word.left) {
+          const diff = word.left - symLeft;
+          word.left = symLeft;
+          word.width = (Number(word.width)||0) + diff;
+          if (Array.isArray(word.symbols)) {
+            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 90 });
+          }
+          word.text = '\u20B9' + String(word.text || '').replace(/^[\u20B9\u20A8?]/,'');
+        }
+      } catch (e) {}
+    },
+
     _buildGlyphAtlas(items) {
       this.glyphAtlas = [];
       const src = this._getBackgroundCanvas();
@@ -574,6 +656,7 @@
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
+      this._restoreLeadingSymbol(source, word, colors);
       const padPx = 3;
       const rx = Math.max(0, Math.round(word.left - padPx));
       const ry = Math.max(0, Math.round(word.top - padPx));
