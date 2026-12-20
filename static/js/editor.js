@@ -705,10 +705,16 @@
 
       const positions = [padX];
       let x = padX;
+      const needsFallback = (ch) => {
+        if (!ch) return false;
+        if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return true;
+        // non-latin/common symbols often missing in detected font
+        return /[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch);
+      };
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         let w = measure.measureText(ch).width;
-        if ((w < 0.5 && ch.trim()) || ch === '₹') {
+        if (needsFallback(ch) || (w < 0.5 && ch.trim())) {
           const sym = document.createElement('canvas').getContext('2d');
           sym.font = fallbackFont;
           const sw = sym.measureText(ch).width;
@@ -742,7 +748,7 @@
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        ctx.font = ((measure.measureText(ch).width < 0.5 && ch.trim()) || ch === '₹') ? fallbackFont : font;
+        ctx.font = (needsFallback(ch) || (measure.measureText(ch).width < 0.5 && ch.trim())) ? fallbackFont : font;
         ctx.fillText(ch, px, baselineY);
       }
 
