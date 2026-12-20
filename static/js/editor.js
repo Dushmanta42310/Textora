@@ -700,12 +700,15 @@
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
 
-      // Center text vertically inside original word box.
+      // Place text using original baseline when available; fallback to centered in word box.
       const m = measure.measureText(text || 'Mg');
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
       const textH = ascent + descent;
-      const baselineY = pad + Math.round((targetH - textH) / 2 + ascent);
+      const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 1.5)
+        ? pad + baselineFromTop
+        : pad + Math.round((targetH - textH) / 2 + ascent);
 
       ctx.fillText(text, pad, baselineY);
 
