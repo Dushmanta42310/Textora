@@ -585,7 +585,7 @@
       originalPatch.getContext('2d').drawImage(source, rx, ry, rw, rh, 0, 0, rw, rh);
 
       (async () => {
-        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 1);
+        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 2);
         if (!off) {
           off = document.createElement('canvas');
           off.width = source.width; off.height = source.height;
@@ -670,11 +670,11 @@
       const targetH = Math.max(8, Number(s.word.height) || 16);
       const fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
       // Use a normal font stack; sample color from original word. Crisp, no per-glyph bitmap scaling.
-      const families = [s.word.fontName, s.word.serif ? 'Georgia, Times New Roman, serif' : 'Arial, Helvetica, sans-serif', 'sans-serif'].filter(Boolean);
-      const familyStr = families.map(f => f.indexOf(',') >= 0 ? f : '"' + f + '"').join(', ');
+      const families = [s.word.fontName, s.word.serif ? 'Georgia, Times New Roman, serif' : 'Arial, Helvetica, sans-serif', 'Noto Sans', 'sans-serif'].filter(Boolean);
+      const familyStr = families.map(f => f.indexOf(',') >= 0 || f.indexOf('"') >= 0 ? f : '"' + f + '"').join(', ');
       const font = [s.word.italic ? 'italic' : '', s.word.bold ? '700' : '400', fontPx + 'px', familyStr].filter(Boolean).join(' ');
 
-      const pad = Math.max(8, Math.round(targetH * 0.5));
+      const pad = Math.max(10, Math.round(targetH * 0.7));
       const measure = document.createElement('canvas').getContext('2d');
       measure.font = font;
       measure.textBaseline = 'alphabetic';
@@ -701,12 +701,12 @@
       ctx.textAlign = 'left';
 
       // Place text using original baseline when available; fallback to centered in word box.
-      const m = measure.measureText(text || 'Mg');
+      const m = measure.measureText(text || 'Mg₹');
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
       const textH = ascent + descent;
       const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
-      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 1.5)
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 1.8)
         ? pad + baselineFromTop
         : pad + Math.round((targetH - textH) / 2 + ascent);
 
