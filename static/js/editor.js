@@ -732,34 +732,30 @@
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        const useFont = fontForChar(ch);
-        ctx.font = useFont;
-        ctx.fillText(ch, px, baselineY);
-
         if (ch === '₹') {
-          const mctx = (useFont === font) ? measure : fallbackMeasure;
-          const gw = mctx.measureText('₹').width;
-          if (!isFinite(gw) || gw < 0.5) {
-            const rx = px;
-            const ry = baselineY;
-            const top = ry - fontPx * 0.78;
-            const mid = ry - fontPx * 0.42;
-            const right = rx + Math.max(fontPx * 0.55, 6);
-            const stroke = Math.max(1, fontPx * 0.085);
-            ctx.save();
-            ctx.strokeStyle = s.word.textColor || '#222222';
-            ctx.lineWidth = stroke;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(rx, top); ctx.lineTo(right, top);
-            ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-            ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.5, top + fontPx * 0.05, rx + fontPx * 0.18, mid);
-            ctx.lineTo(right, ry);
-            ctx.stroke();
-            ctx.restore();
-          }
+          // Always draw a visible rupee glyph (font glyph can be missing on some systems).
+          const rx = px;
+          const ry = baselineY;
+          const top = ry - fontPx * 0.78;
+          const mid = ry - fontPx * 0.42;
+          const right = rx + Math.max(fontPx * 0.56, 6);
+          const stroke = Math.max(1, fontPx * 0.085);
+          ctx.save();
+          ctx.strokeStyle = s.word.textColor || '#222222';
+          ctx.lineWidth = stroke;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(rx, top); ctx.lineTo(right, top);
+          ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
+          ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.52, top + fontPx * 0.06, rx + fontPx * 0.2, mid);
+          ctx.lineTo(right, ry);
+          ctx.stroke();
+          ctx.restore();
+          continue;
         }
+        ctx.font = fontForChar(ch);
+        ctx.fillText(ch, px, baselineY);
       }
 
       s.canvas = canvas;
