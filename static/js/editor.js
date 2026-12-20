@@ -537,14 +537,13 @@
       };
       const getGlyphPatch = (ch) => {
         const c = normalizeChar(ch);
-        if (!c || c === ' ') return null;
+        // Don't use bitmap patches for rupee (source of messy overlays). Use font glyph instead.
+        if (!c || c === ' ' || isRupee(c)) return null;
         if (Array.isArray(s.word.glyphs)) {
-          const local = s.word.glyphs.find(g => g && (g.char === c || (isRupee(c) && isRupee(g.char))) && g.patch);
+          const local = s.word.glyphs.find(g => g && g.char === c && g.patch);
           if (local) return local;
         }
-        const found = this._findGlyph(c, s.word.fontKey, s.word.textColor);
-        if (found) return found;
-        return null;
+        return this._findGlyph(c, s.word.fontKey, s.word.textColor);
       };
       const widthForChar = (ch) => {
         const c = normalizeChar(ch);
