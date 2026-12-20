@@ -839,39 +839,42 @@
             height: Math.max(1, cleanBottom - cleanTop)
           };
           // Restore clean background for original word area, then clear any extra area the new render touches.
-          const ctx0 = off.getContext('2d');
           if (s.restore && s.restore.cleanPatch) {
-            ctx0.drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
+            off.getContext('2d').drawImage(s.restore.cleanPatch, s.restore.x, s.restore.y);
           } else {
-            const uniform = this._isRegionUniform(off, orig, s.word.bgColor || '#ffffff');
-            let inpaintedOrig = await this._inpaintRegions([orig], 1);
+            const uniformOrig = this._isRegionUniform(off, orig, s.word.bgColor || '#ffffff');
+            const inpaintedOrig = await this._inpaintRegions([orig], 1);
             if (inpaintedOrig) {
               off = inpaintedOrig;
-            } else if (uniform) {
+            } else if (uniformOrig) {
               const c = off.getContext('2d');
-              c.save(); c.fillStyle = s.word.bgColor || '#ffffff'; c.fillRect(orig.left, orig.top, orig.width, orig.height); c.restore();
+              c.save(); c.fillStyle = s.word.bgColor || '#ffffff';
+              c.fillRect(orig.left, orig.top, orig.width, orig.height);
+              c.restore();
             }
           }
-          // Clear extra area outside original rect but covered by new stamp (when centered/shifted).
-          const extraRects = [];
+          // Clear extra slivers outside original rect but covered by centered new stamp.
           const newRect = { left: Math.floor(s.displayLeft), top: Math.floor(s.displayTop), width: Math.ceil(s.canvas.width), height: Math.ceil(s.canvas.height) };
-          const intersects = (a,b)=>!(a.left+a.width<=b.left||b.left+b.width<=a.left||a.top+a.height<=b.top||b.top+b.height<=a.top);
-          if (intersects(newRect, orig) && (newRect.left < orig.left || newRect.left + newRect.width > orig.left + orig.width || newRect.top < orig.top || newRect.top + newRect.height > orig.top + orig.height)) {
-            // Simple safe approach: clean union rect background via inpaint/fill, but keep word area only.
-            // Rebuild by restoring original patch first (done), then fill only the non-overlapping slivers.
-            const slivers = [];
-            if (newRect.left < orig.left) slivers.push({left:newRect.left, top:cleanTop, width:orig.left-newRect.left, height:cleanRect.height});
-            if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:cleanTop, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:cleanRect.height});
-            for (const r of slivers) {
-              if (r.width <= 0 || r.height <= 0) continue;
-              const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
-              rr.width = Math.min(this.baseWidth-rr.left, rr.width);
-              rr.height = Math.min(this.baseHeight-rr.top, rr.height);
-              if (rr.width<=0||rr.height<=0) continue;
-              const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
-              let inp = await this._inpaintRegions([rr], 1);
-              if (inp) { off = inp; }
-              else if (uni) { const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore(); }
+          const slivers = [];
+          if (newRect.left < orig.left) slivers.push({left:newRect.left, top:cleanTop, width:orig.left-newRect.left, height:cleanRect.height});
+          if (newRect.left + newRect.width > orig.left + orig.width) slivers.push({left:orig.left+orig.width, top:cleanTop, width:(newRect.left+newRect.width)-(orig.left+orig.width), height:cleanRect.height});
+          if (newRect.top < orig.top) slivers.push({left:cleanRect.left, top:newRect.top, width:cleanRect.width, height:orig.top-newRect.top});
+          if (newRect.top + newRect.height > orig.top + orig.height) slivers.push({left:cleanRect.left, top:orig.top+orig.height, width:cleanRect.width, height:(newRect.top+newRect.height)-(orig.top+orig.height)});
+          for (const r of slivers) {
+            const rr = { left:Math.max(0,Math.floor(r.left)), top:Math.max(0,Math.floor(r.top)), width:Math.ceil(r.width), height:Math.ceil(r.height) };
+            rr.width = Math.min(this.baseWidth-rr.left, rr.width);
+            rr.height = Math.min(this.baseHeight-rr.top, rr.height);
+            if (rr.width<=0||rr.height<=0) continue;
+            const uni = this._isRegionUniform(off, rr, s.word.bgColor || '#ffffff');
+            const inp = await this._inpaintRegions([rr], 1);
+            if (inp) {
+              // copy only this sliver back (don't replace whole off)
+              off.getContext('2d').drawImage(inp, rr.left, rr.top, rr.width, rr.height, rr.left, rr.top, rr.width, rr.height);
+            } else if (uni) {
+              const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
+            } else {
+              // last resort: fill with sampled bg to avoid ghost
+              const c=off.getContext('2d'); c.save(); c.fillStyle=s.word.bgColor||'#ffffff'; c.fillRect(rr.left,rr.top,rr.width,rr.height); c.restore();
             }
           }
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
