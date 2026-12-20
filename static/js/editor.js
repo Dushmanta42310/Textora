@@ -751,8 +751,18 @@
 
       const changed = String(s.text) !== String(s.originalText || '');
       if (!cancel && changed && s.canvas) {
-        const off = this._getBackgroundCanvas();
-        if (off) {
+        (async () => {
+          let off = this._getBackgroundCanvas();
+          if (!off) return;
+          // Clean destination area too (handles typed text longer than original word).
+          const dest = {
+            left: Math.max(0, Math.floor(s.displayLeft)),
+            top: Math.max(0, Math.floor(s.displayTop)),
+            width: Math.min(this.baseWidth, Math.ceil(s.canvas.width)),
+            height: Math.min(this.baseHeight, Math.ceil(s.canvas.height))
+          };
+          const inpainted = await this._inpaintRegions([dest], 1);
+          if (inpainted) off = inpainted;
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
           this._setBackgroundFromCanvas(off, () => {
             this.canvas.requestRenderAll();
@@ -761,8 +771,8 @@
             AppUI.refreshDetectedList();
             if (window.OCR && OCR.detectText) OCR.detectText({ auto: true });
           });
-          return;
-        }
+        })();
+        return;
       }
 
       // Cancel or no change: restore original pixels and hit box
