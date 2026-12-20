@@ -455,6 +455,7 @@
             score: sym.confidence || word.confidence || 0
           };
           (byChar[ch] = byChar[ch] || []).push(entry);
+          word.glyphs.push(entry);
         });
       });
 
