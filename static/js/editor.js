@@ -490,20 +490,20 @@
       originalPatch.getContext('2d').drawImage(source, rx, ry, rw, rh, 0, 0, rw, rh);
 
       (async () => {
-        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 1);
         const uniform = this._isRegionUniform(source, { left: rx, top: ry, width: rw, height: rh }, colors.bgColor);
-        if (!off || uniform) {
-          if (!off) {
-            off = document.createElement('canvas');
-            off.width = source.width; off.height = source.height;
-            off.getContext('2d').drawImage(source, 0, 0);
+        let off = await this._inpaintRegions([{ left: rx, top: ry, width: rw, height: rh }], 1);
+        if (!off) {
+          off = document.createElement('canvas');
+          off.width = source.width; off.height = source.height;
+          off.getContext('2d').drawImage(source, 0, 0);
+          // Only solid-fill when background is clearly uniform (screenshots/forms).
+          if (uniform) {
+            const ctx = off.getContext('2d');
+            ctx.save();
+            ctx.fillStyle = colors.bgColor || '#ffffff';
+            ctx.fillRect(rx, ry, rw, rh);
+            ctx.restore();
           }
-          // For screenshots/forms (uniform bg) prefer exact solid fill to avoid blur/smear.
-          const ctx = off.getContext('2d');
-          ctx.save();
-          ctx.fillStyle = colors.bgColor || '#ffffff';
-          ctx.fillRect(rx, ry, rw, rh);
-          ctx.restore();
         }
         // push history after we know edit will start (so undo returns to pre-edit)
         this.pushHistory();
