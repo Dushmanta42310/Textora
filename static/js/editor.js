@@ -786,23 +786,20 @@
 
       const isRupee = (ch) => {
         if (!ch) return false;
-        if (ch === '?' || ch === '?') return true;
         const cp = ch.codePointAt(0);
         return cp === 0x20B9 || cp === 0x20A8;
       };
       const normalizeChar = (ch) => {
+        // Preserve chars/symbols exactly. Only normalize rupee variants to ?.
         if (!ch) return ch;
-        if (ch === '?' || ch === '?') return '\u20B9';
         const cp = ch.codePointAt(0);
         if (cp === 0x20B9 || cp === 0x20A8) return '\u20B9';
-        // keep chars as-is; only map obvious replacement box when surrounded by digits
-        if (cp === 0xFFFD || cp === 0x25A1 || cp === 0x2610 || cp === 0x25A0) {
-          return /[0-9]/.test(text) ? '\u20B9' : ch;
-        }
-        // some OCR outputs Rs/INR prefix as separate chars; keep normal
         return ch;
       };
-      const forceFallback = (ch) => isRupee(ch) || /[\u20AC\u00A3\u00A5]/.test(ch);
+      const forceFallback = (ch) => {
+        const c = normalizeChar(ch);
+        return isRupee(c) || /[\u20AC\u00A3\u00A5]/.test(c || '');
+      };
       const fontForChar = (ch) => {
         const c = normalizeChar(ch);
         if (!c) return font;
