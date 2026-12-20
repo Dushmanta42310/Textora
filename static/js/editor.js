@@ -522,7 +522,6 @@
         return cp === 0x20B9 || cp === 0x20A8;
       };
       const normalizeChar = (ch) => {
-        // Preserve chars/symbols exactly. Only normalize rupee variants to ?.
         if (!ch) return ch;
         const cp = ch.codePointAt(0);
         if (cp === 0x20B9 || cp === 0x20A8) return '\u20B9';
@@ -545,7 +544,6 @@
         }
         const found = this._findGlyph(c, s.word.fontKey, s.word.textColor);
         if (found) return found;
-        if (isRupee(c)) return this._findGlyph('\u20B9', s.word.fontKey, s.word.textColor) || this._findGlyph('?', s.word.fontKey, s.word.textColor);
         return null;
       };
       const widthForChar = (ch) => {
@@ -562,7 +560,7 @@
         }
         if (isRupee(c)) {
           const w = fallbackMeasure.measureText('\u20B9').width;
-          return Math.max(fontPx * 0.56, w || 0, 6);
+          return Math.max(w || fontPx * 0.6, fontPx * 0.55, 6);
         }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
@@ -627,54 +625,11 @@
           continue;
         }
 
-        if (isRupee(ch)) {
-          let hasGlyph = false;
-          try {
-            const test = document.createElement('canvas');
-            test.width = Math.max(10, Math.ceil(fontPx));
-            test.height = Math.max(10, Math.ceil(fontPx * 1.4));
-            const tctx = test.getContext('2d');
-            tctx.font = fallbackFont;
-            tctx.textBaseline = 'alphabetic';
-            tctx.fillStyle = '#000';
-            tctx.clearRect(0,0,test.width,test.height);
-            tctx.fillText('\u20B9', 1, Math.ceil(fontPx * 0.95));
-            const td = tctx.getImageData(0,0,test.width,test.height).data;
-            let ink = 0; for (let pi=3; pi<td.length; pi+=4) if (td[pi] > 12) ink++;
-            hasGlyph = ink > 10;
-          } catch (_) { hasGlyph = true; }
-          if (hasGlyph) {
-            ctx.font = fallbackFont;
-            ctx.fillStyle = drawColor;
-            ctx.fillText('\u20B9', px, baselineY);
-          } else {
-            const rx = px;
-            const ry = baselineY;
-            const top = ry - fontPx * 0.78;
-            const mid = ry - fontPx * 0.44;
-            const right = rx + Math.max(fontPx * 0.56, 6);
-            const stroke = Math.max(1, Math.round(fontPx * 0.08));
-            ctx.save();
-            ctx.strokeStyle = drawColor;
-            ctx.lineWidth = stroke;
-            ctx.lineCap = 'round';
-            ctx.lineJoin = 'round';
-            ctx.beginPath();
-            ctx.moveTo(rx, top); ctx.lineTo(right, top);
-            ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-            ctx.moveTo(rx + fontPx * 0.02, top);
-            ctx.bezierCurveTo(rx + fontPx * 0.56, top + fontPx * 0.02, rx + fontPx * 0.56, mid - fontPx * 0.02, rx + fontPx * 0.22, mid);
-            ctx.lineTo(right, ry);
-            ctx.stroke();
-            ctx.restore();
-          }
-          continue;
-        }
-
+        // Rupee/symbol/normal chars: draw with font (no hand-drawn shapes).
         ctx.imageSmoothingEnabled = true;
         ctx.font = fontForChar(ch);
         ctx.fillStyle = drawColor;
-        ctx.fillText(ch, px, baselineY);
+        ctx.fillText(ch === '\u20B9' ? '\u20B9' : ch, px, baselineY);
       }
 
       s.canvas = canvas;
