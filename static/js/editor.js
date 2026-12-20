@@ -589,8 +589,13 @@
         if (!off) {
           off = document.createElement('canvas');
           off.width = source.width; off.height = source.height;
-          off.getContext('2d').drawImage(source, 0, 0);
-          this._removeTextFromRegion(off, rx, ry, rw, rh, colors);
+          const ctx = off.getContext('2d');
+          ctx.drawImage(source, 0, 0);
+          // Clean fill fallback (avoid blurry smear artifacts).
+          ctx.save();
+          ctx.fillStyle = colors.bgColor || '#ffffff';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.restore();
         }
         // push history after we know edit will start (so undo returns to pre-edit)
         this.pushHistory();
@@ -789,19 +794,20 @@
         (async () => {
           let off = this._getBackgroundCanvas();
           if (!off) return;
-          // Clean destination area too (handles typed text longer than original word).
-          const dest = {
-            left: Math.max(0, Math.floor(Math.min(s.displayLeft, s.restore ? s.restore.x : s.displayLeft))),
-            top: Math.max(0, Math.floor(Math.min(s.displayTop, s.restore ? s.restore.y : s.displayTop))),
-            right: Math.min(this.baseWidth, Math.ceil(Math.max(s.displayLeft + s.canvas.width, s.restore ? (s.restore.x + s.restore.w) : (s.displayLeft + s.canvas.width)))),
-            bottom: Math.min(this.baseHeight, Math.ceil(Math.max(s.displayTop + s.canvas.height, s.restore ? (s.restore.y + s.restore.h) : (s.displayTop + s.canvas.height))))
+          // Clean original word area; extend only to the right if replacement is wider (avoids wiping neighbors).
+          const orig = s.restore ? { left: s.restore.x, top: s.restore.y, width: s.restore.w, height: s.restore.h }
+            : { left: Math.floor(s.word.left - 2), top: Math.floor(s.word.top - 2), width: Math.ceil(s.word.width + 4), height: Math.ceil(s.word.height + 4) };
+          const newRight = Math.ceil(s.displayLeft + s.canvas.width);
+          const cleanRect = {
+            left: Math.max(0, Math.floor(orig.left)),
+            top: Math.max(0, Math.floor(orig.top)),
+            width: Math.min(this.baseWidth - Math.max(0, Math.floor(orig.left)), Math.max(orig.width, newRight - Math.floor(orig.left))),
+            height: Math.min(this.baseHeight - Math.max(0, Math.floor(orig.top)), Math.ceil(orig.height))
           };
-          const cleanRect = { left: dest.left, top: dest.top, width: Math.max(1, dest.right - dest.left), height: Math.max(1, dest.bottom - dest.top) };
           const inpainted = await this._inpaintRegions([cleanRect], 1);
           if (inpainted) {
             off = inpainted;
           } else {
-            // Clean solid fill fallback (no blur/smudge artifacts). Best for UI/text screenshots.
             const ctx = off.getContext('2d');
             ctx.save();
             ctx.fillStyle = s.word.bgColor || '#ffffff';
