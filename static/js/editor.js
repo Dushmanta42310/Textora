@@ -799,12 +799,14 @@
           const destRight = Math.ceil(Math.max(orig.left + orig.width, s.displayLeft + s.canvas.width));
           const destBottom = Math.ceil(Math.max(orig.top + orig.height, s.displayTop + s.canvas.height));
           const cleanRect = {
-            left: Math.max(0, destLeft),
-            top: Math.max(0, destTop),
-            width: Math.min(this.baseWidth - Math.max(0, destLeft), Math.max(1, destRight - destLeft)),
-            height: Math.min(this.baseHeight - Math.max(0, destTop), Math.max(1, destBottom - destTop))
+            left: Math.max(0, destLeft - 1),
+            top: Math.max(0, destTop - 1),
+            width: Math.min(this.baseWidth - Math.max(0, destLeft - 1), Math.max(1, destRight - destLeft + 2)),
+            height: Math.min(this.baseHeight - Math.max(0, destTop - 1), Math.max(1, destBottom - destTop + 2))
           };
-          const inpainted = await this._inpaintRegions([cleanRect], 1);
+          const uniform = this._isRegionUniform(off, cleanRect, s.word.bgColor || '#ffffff');
+          let inpainted = null;
+          if (!uniform) inpainted = await this._inpaintRegions([cleanRect], 1);
           if (inpainted) {
             off = inpainted;
           } else {
