@@ -801,9 +801,12 @@
           if (inpainted) {
             off = inpainted;
           } else {
-            // Fallback: clear using local sampled background color/heuristic (prevents overlap when backend unavailable).
-            const colors = { bgColor: s.word.bgColor || '#ffffff', textColor: s.word.textColor || '#222222' };
-            this._removeTextFromRegion(off, cleanRect.left, cleanRect.top, cleanRect.width, cleanRect.height, colors);
+            // Clean solid fill fallback (no blur/smudge artifacts). Best for UI/text screenshots.
+            const ctx = off.getContext('2d');
+            ctx.save();
+            ctx.fillStyle = s.word.bgColor || '#ffffff';
+            ctx.fillRect(cleanRect.left, cleanRect.top, cleanRect.width, cleanRect.height);
+            ctx.restore();
           }
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
           this._setBackgroundFromCanvas(off, () => {
