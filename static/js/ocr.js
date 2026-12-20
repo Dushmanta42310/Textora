@@ -26,9 +26,19 @@
           confidence: s.confidence || 0
         }));
     }
+    // Prefer symbol text when present (preserves special chars like ? that word.text may drop)
+    let text = String(w.text || '').trim();
+    if (symbols && symbols.length) {
+      const symText = symbols.map(s => String(s.text || '')).join('');
+      if (symText.trim()) {
+        // Use symbols when they contain more/special info (e.g. currency symbols)
+        const hasSpecial = /[^\w\s.,:;'"()\-\/%]/.test(symText);
+        if (hasSpecial || !text) text = symText;
+      }
+    }
     const baseline = w.baseline ? (w.baseline.y0 + w.baseline.y1) / 2 : bbox.y1 - 2;
     return {
-      text: String(w.text || '').trim(),
+      text: text,
       left: bbox.x0,
       top: bbox.y0,
       width: bbox.x1 - bbox.x0,
