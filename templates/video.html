@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Textora AI - Video Text Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <input type="file" id="fileInput" accept="video/*" hidden>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 18 12 4l7 14M8 13h8" stroke="#C48998" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="brand-name">Textora <span class="brand-accent">AI</span></div>
+      </div>
+      <div class="topbar-actions">
+        <a class="btn btn-secondary" href="/">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M9 7 5 11m0 0 4 4M5 11h9a5 5 0 0 1 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Image editor</span>
+        </a>
+      </div>
+      <div class="topbar-right">
+        <p class="image-meta" id="videoMeta">No video loaded</p>
+        <button class="btn btn-accent" id="btnExport" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Export video</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar sidebar-left">
+        <div class="sidebar-section">
+          <p class="sidebar-label">Video</p>
+          <button class="tool-btn" id="btnOpenVideo">
+            <span class="tool-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg></span>
+            <span><span class="tool-name">Open video</span><span class="tool-desc">MP4, WebM, MOV</span></span>
+          </button>
+        </div>
+        <div class="sidebar-section">
+          <p class="sidebar-label">How to edit</p>
+          <p class="note-body">1. Open a video.<br>2. Pause on a frame showing the timestamp.<br>3. Drag over that text.<br>4. Type the new text.<br>5. Export video.</p>
+        </div>
+        <div class="sidebar-note">
+          <p class="note-title">Local only</p>
+          <p class="note-body">Processing stays in your browser. Export creates a WebM file.</p>
+        </div>
+      </aside>
+
+      <main class="canvas-area">
+        <div class="canvas-toolbar">
+          <div class="canvas-toolbar-left">
+            <span class="pill" id="modePill">Select region</span>
+            <span class="canvas-hint" id="hint">Upload a video, then drag over the timestamp text.</span>
+          </div>
+          <div class="canvas-toolbar-right">
+            <button class="icon-btn" id="btnPlay" title="Play or pause" aria-label="Play or pause">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M8 5v14l11-7L8 5Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            </button>
+            <span class="zoom-label" id="frameLabel">0:00</span>
+          </div>
+        </div>
+
+        <div class="canvas-viewport" id="viewport">
+          <div class="drop-overlay" id="dropOverlay">
+            <div class="drop-card">
+              <div class="drop-icon">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="#C98B9A" stroke-width="1.5"/><path d="m10 9 5 3-5 3V9Z" fill="#C98B9A"/></svg>
+              </div>
+              <h2 class="drop-title">Drop a video to edit its text</h2>
+              <p class="drop-sub">or click <button class="link-btn" id="btnBrowseInline">browse</button> to choose a file</p>
+              <p class="drop-formats">MP4, WebM, MOV</p>
+            </div>
+          </div>
+          <div class="canvas-stage visible" id="stage"><canvas id="videoCanvas"></canvas></div>
+        </div>
+
+        <div class="bottom-toolbar">
+          <button class="bottom-tool active" id="btnPick">Pick text region</button>
+          <button class="bottom-tool" id="btnClear">Clear region</button>
+          <button class="bottom-tool" id="btnNow">Use current timestamp</button>
+        </div>
+      </main>
+
+      <aside class="sidebar sidebar-right">
+        <div class="panel-header">
+          <p class="panel-title">Video text</p>
+          <p class="panel-sub" id="propSubtitle">Drag over the text in a frame</p>
+        </div>
+        <div class="prop-group">
+          <label class="prop-label" for="replacementText">New text</label>
+          <textarea id="replacementText" class="prop-textarea" rows="3">WhatsApp Video 2026-12-19 at 11.24.10 AM</textarea>
+        </div>
+        <div class="prop-group">
+          <p class="prop-label">Region</p>
+          <div class="adjust-row"><span class="muted" id="regionInfo">No region selected</span></div>
+        </div>
+        <div class="prop-group detected-panel">
+          <p class="ocr-note">The selected area is cleared using nearby pixels, then the new text is drawn into every frame. Export produces a WebM file.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <div class="loading-overlay" id="loadingOverlay" aria-hidden="true">
+    <div class="spinner"></div>
+    <p id="loadingText">Processing...</p>
+  </div>
+
+  <script src="/static/js/video-editor.js"></script>
+</body>
+</html>

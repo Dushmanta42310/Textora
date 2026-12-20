@@ -1,0 +1,336 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Textora AI - Image Text Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+  <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 18 12 4l7 14M8 13h8" stroke="#C48998" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="brand-name">Textora <span class="brand-accent">AI</span></div>
+      </div>
+      <div class="topbar-actions">
+        <button class="btn btn-secondary" id="btnOpenImage">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0L7.5 8.5M12 4l4.5 4.5M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Open image</span>
+        </button>
+        <a class="btn btn-ghost" href="/video.html">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="m10 9 5 3-5 3V9Z" fill="currentColor"/></svg>
+          <span>Video</span>
+        </a>
+        <button class="icon-btn" id="btnUndo" title="Undo" aria-label="Undo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M9 7 5 11m0 0 4 4M5 11h9a5 5 0 0 1 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="icon-btn" id="btnRedo" title="Redo" aria-label="Redo">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="m15 7 4 4m0 0-4 4m4-4h-9a5 5 0 0 0 0 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
+        <button class="btn btn-ghost" id="btnCompare" title="Hold to compare with original">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6-9.5-6-9.5-6Z" stroke="currentColor" stroke-width="1.5"/><circle cx="12" cy="12" r="2.5" stroke="currentColor" stroke-width="1.5"/></svg>
+          <span>Compare</span>
+        </button>
+      </div>
+      <div class="topbar-right">
+        <p class="image-meta" id="imageMeta">No image loaded</p>
+        <button class="btn btn-accent" id="btnDownload" disabled>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M12 4v12m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>Download</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <aside class="sidebar sidebar-left">
+        <div class="sidebar-section">
+          <p class="sidebar-label">Tools</p>
+          <button class="tool-btn active" data-tool="select">
+            <span class="tool-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 4l10 7-5 1-2 5L5 4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></span>
+            <span><span class="tool-name">Select</span><span class="tool-desc">Move and resize objects</span></span>
+          </button>
+          <button class="tool-btn" data-tool="edit-text">
+            <span class="tool-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7V5h10v2M9 5v14m-3 0h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span><span class="tool-name">Edit text</span><span class="tool-desc">Edit detected text regions</span></span>
+          </button>
+          <button class="tool-btn" data-tool="add-text">
+            <span class="tool-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span><span class="tool-name">Add text</span><span class="tool-desc">Click image to place text</span></span>
+          </button>
+          <button class="tool-btn" data-tool="remove-text">
+            <span class="tool-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 7l2 12h8l2-12M9 7V5h6v2M5 7h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></span>
+            <span><span class="tool-name">Remove text</span><span class="tool-desc">Select a region to remove</span></span>
+          </button>
+        </div>
+
+        <div class="sidebar-section">
+          <p class="sidebar-label">Adjustments</p>
+          <div class="adjust-control">
+            <div class="adjust-row"><label for="adjBrightness">Brightness</label><span id="valBrightness">0</span></div>
+            <input type="range" id="adjBrightness" min="-100" max="100" value="0">
+          </div>
+          <div class="adjust-control">
+            <div class="adjust-row"><label for="adjContrast">Contrast</label><span id="valContrast">0</span></div>
+            <input type="range" id="adjContrast" min="-100" max="100" value="0">
+          </div>
+          <div class="adjust-control">
+            <div class="adjust-row"><label for="adjSaturation">Saturation</label><span id="valSaturation">0</span></div>
+            <input type="range" id="adjSaturation" min="-100" max="100" value="0">
+          </div>
+          <div class="adjust-control">
+            <div class="adjust-row"><label for="adjBlur">Blur</label><span id="valBlur">0</span></div>
+            <input type="range" id="adjBlur" min="0" max="10" value="0">
+          </div>
+          <div class="adjust-actions">
+            <button class="btn btn-small btn-secondary" id="btnResetAdjust">Reset</button>
+            <button class="btn btn-small btn-secondary" id="btnRotateImage">Rotate 90°</button>
+            <button class="btn btn-small btn-secondary" id="btnCrop">Crop</button>
+          </div>
+        </div>
+
+        <div class="sidebar-note">
+          <p class="note-title">Tip</p>
+          <p class="note-body">Scan the image, click any highlighted word, place the caret, then Backspace or type. Click outside to bake the edit into the image.</p>
+        </div>
+      </aside>
+
+      <main class="canvas-area">
+        <div class="canvas-toolbar">
+          <div class="canvas-toolbar-left">
+            <span class="pill" id="modePill">Select mode</span>
+            <span class="canvas-hint" id="canvasHint">Open an image to begin.</span>
+            <button class="btn btn-small btn-accent" id="btnScanTop">Scan image</button>
+          </div>
+          <div class="canvas-toolbar-right">
+            <button class="icon-btn" id="btnZoomOut" title="Zoom out" aria-label="Zoom out">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l4 4M8 11h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+            <span class="zoom-label" id="zoomLabel">100%</span>
+            <button class="icon-btn" id="btnZoomIn" title="Zoom in" aria-label="Zoom in">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="6.5" stroke="currentColor" stroke-width="1.5"/><path d="M16 16l4 4M8 11h6M11 8v6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+            <button class="icon-btn" id="btnZoomFit" title="Fit to screen" aria-label="Fit to screen">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-viewport" id="canvasViewport">
+          <div class="drop-overlay" id="dropOverlay">
+            <div class="drop-card">
+              <div class="drop-icon">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none"><path d="M4 16.5V17a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-.5" stroke="#C98B9A" stroke-width="1.5" stroke-linecap="round"/><path d="M12 4v10m0 0 4-4m-4 4-4-4" stroke="#C98B9A" stroke-width="1.5" stroke-linecap="round"/></svg>
+              </div>
+              <h2 class="drop-title">Drop an image to start editing</h2>
+              <p class="drop-sub">or click <button class="link-btn" id="btnBrowseInline">browse</button> to choose a file</p>
+              <p class="drop-formats">Supports JPG, PNG, WEBP</p>
+            </div>
+          </div>
+          <div class="canvas-stage" id="canvasStage">
+            <canvas id="mainCanvas"></canvas>
+            <div class="stamp-edit-overlay" id="stampEditOverlay" hidden>
+              <canvas id="stampEditCanvas"></canvas>
+              <div class="stamp-caret" id="stampCaret"></div>
+              <textarea id="stampInput" aria-label="Edit text" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+            </div>
+          </div>
+          <div class="compare-badge" id="compareBadge">Showing original</div>
+        </div>
+
+        <div class="bottom-toolbar">
+          <button class="bottom-tool active" data-tool="select">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 4l10 7-5 1-2 5L5 4Z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+            <span>Select</span>
+          </button>
+          <button class="bottom-tool" data-tool="edit-text">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 7V5h10v2M9 5v14m-3 0h6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Edit</span>
+          </button>
+          <button class="bottom-tool" data-tool="add-text">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Add</span>
+          </button>
+          <button class="bottom-tool" data-tool="remove-text">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 7l2 12h8l2-12M9 7V5h6v2M5 7h14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Remove</span>
+          </button>
+          <div class="bottom-divider"></div>
+          <button class="bottom-tool" id="bottomTextProps">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Text</span>
+          </button>
+          <button class="bottom-tool" id="bottomEffects">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Effects</span>
+          </button>
+          <button class="bottom-tool" id="bottomAdjust">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 7h4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+            <span>Adjust</span>
+          </button>
+        </div>
+      </main>
+
+      <aside class="sidebar sidebar-right">
+        <div class="panel-header">
+          <p class="panel-title">Text Properties</p>
+          <p class="panel-sub" id="propSubtitle">Select a text layer to edit</p>
+        </div>
+
+        <div class="prop-group">
+          <label class="prop-label" for="propText">Text content</label>
+          <textarea id="propText" class="prop-textarea" rows="3" placeholder="Select or add a text layer..." disabled></textarea>
+        </div>
+
+        <div class="prop-group">
+          <label class="prop-label" for="propFontFamily">Font family</label>
+          <select id="propFontFamily" class="prop-select" disabled>
+            <option value="DM Sans">DM Sans</option>
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Courier New">Courier New</option>
+            <option value="Trebuchet MS">Trebuchet MS</option>
+            <option value="Palatino Linotype">Palatino Linotype</option>
+            <option value="Impact">Impact</option>
+          </select>
+        </div>
+
+        <div class="prop-row">
+          <div class="prop-group half">
+            <label class="prop-label" for="propFontSize">Size</label>
+            <div class="input-with-unit">
+              <input type="number" id="propFontSize" class="prop-input" min="8" max="300" value="32" disabled>
+              <span class="unit">px</span>
+            </div>
+          </div>
+          <div class="prop-group half">
+            <label class="prop-label" for="propColor">Color</label>
+            <div class="color-input-wrap">
+              <input type="color" id="propColor" class="prop-color" value="#222222" disabled>
+              <input type="text" id="propColorHex" class="prop-input color-hex" value="#222222" disabled>
+            </div>
+          </div>
+        </div>
+
+        <div class="prop-group">
+          <p class="prop-label">Style</p>
+          <div class="segmented">
+            <button class="seg-btn" id="propBold" data-prop="bold" disabled title="Bold"><strong>B</strong></button>
+            <button class="seg-btn" id="propItalic" data-prop="italic" disabled title="Italic"><em>I</em></button>
+            <button class="seg-btn" id="propUnderline" data-prop="underline" disabled title="Underline"><span style="text-decoration:underline">U</span></button>
+          </div>
+        </div>
+
+        <div class="prop-group">
+          <p class="prop-label">Alignment</p>
+          <div class="segmented">
+            <button class="seg-btn align-btn active" data-align="left" id="alignLeft" disabled title="Align left">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M4 12h10M4 18h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </button>
+            <button class="seg-btn align-btn" data-align="center" id="alignCenter" disabled title="Align center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M7 12h10M5 18h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </button>
+            <button class="seg-btn align-btn" data-align="right" id="alignRight" disabled title="Align right">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><path d="M4 6h16M10 12h10M6 18h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="prop-divider"></div>
+
+        <div class="prop-group">
+          <p class="prop-label">Position &amp; rotation</p>
+          <div class="prop-row">
+            <div class="prop-group half">
+              <label class="prop-label small" for="propPosX">X</label>
+              <input type="number" id="propPosX" class="prop-input" value="0" disabled>
+            </div>
+            <div class="prop-group half">
+              <label class="prop-label small" for="propPosY">Y</label>
+              <input type="number" id="propPosY" class="prop-input" value="0" disabled>
+            </div>
+          </div>
+          <div class="adjust-control" style="margin-top:10px;">
+            <div class="adjust-row"><label for="propRotation">Rotation</label><span id="valRotation">0°</span></div>
+            <input type="range" id="propRotation" min="-180" max="180" value="0" disabled>
+          </div>
+        </div>
+
+        <div class="prop-divider"></div>
+
+        <div class="prop-group">
+          <p class="prop-label">Layer actions</p>
+          <div class="layer-actions">
+            <button class="btn btn-small btn-ghost" id="btnDuplicateLayer" disabled>Duplicate</button>
+            <button class="btn btn-small btn-danger" id="btnDeleteLayer" disabled>Delete</button>
+            <button class="btn btn-small btn-secondary full-width" id="btnApplyText" disabled>Apply to image</button>
+          </div>
+        </div>
+
+        <div class="prop-group">
+          <p class="prop-label">How text replacement works</p>
+          <p class="ocr-note">1. "Scan image" finds every word and every character in the whole image and highlights the words like Lens.<br>2. Click a word to put the caret at that character; Backspace removes one character and typing adds one.<br>3. Click outside to bake it. Characters are stamped from the image's own pixels — same font, size, colour and shadow — so the result is indistinguishable from the original.</p>
+        </div>
+
+        <div class="prop-group detected-panel">
+          <div class="detected-header">
+            <p class="prop-label" style="margin:0;">Detected text</p>
+            <span class="badge" id="detectedCount">0</span>
+          </div>
+          <ul class="detected-list" id="detectedList">
+            <li class="detected-empty">No text detected yet.</li>
+          </ul>
+          <button class="btn btn-small btn-secondary full-width" id="btnRunOcr">Scan full image</button>
+          <p class="ocr-note" id="ocrNote">Runs locally in your browser. Click a word, then Backspace or type to edit single characters.</p>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <div class="modal" id="downloadModal" aria-hidden="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Download image</h3>
+        <button class="icon-btn" id="btnCloseDownload" aria-label="Close">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <label class="prop-label" for="downloadFormat">Format</label>
+        <select id="downloadFormat" class="prop-select">
+          <option value="png">PNG (best quality)</option>
+          <option value="jpeg">JPEG (smaller file)</option>
+        </select>
+        <label class="prop-label" for="downloadQuality" style="margin-top:12px;">JPEG quality</label>
+        <input type="range" id="downloadQuality" min="0.5" max="1" step="0.05" value="0.92">
+        <div class="adjust-row"><span class="muted">Quality</span><span id="downloadQualityVal">92%</span></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelDownload">Cancel</button>
+        <button class="btn btn-primary" id="btnConfirmDownload">Download</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer"></div>
+  <div class="loading-overlay" id="loadingOverlay" aria-hidden="true">
+    <div class="spinner"></div>
+    <p id="loadingText">Processing...</p>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="/static/js/editor.js"></script>
+  <script src="/static/js/ocr.js"></script>
+  <script src="/static/js/toolbar.js"></script>
+  <script src="/static/js/main.js"></script>
+</body>
+</html>

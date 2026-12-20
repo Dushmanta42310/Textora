@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Local app data
+uploads/
+processed/
+*.local.md
+Screenshot*.png
