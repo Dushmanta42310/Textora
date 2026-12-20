@@ -1538,20 +1538,29 @@
     _isRegionUniform(canvasEl, rect, bgColor) {
       try {
         const ctx = canvasEl.getContext('2d', { willReadFrequently: true });
-        const x = Math.max(0, Math.floor(rect.left - 2));
-        const y = Math.max(0, Math.floor(rect.top - 2));
-        const w = Math.max(1, Math.min(canvasEl.width - x, Math.ceil(rect.width + 4)));
-        const h = Math.max(1, Math.min(canvasEl.height - y, Math.ceil(rect.height + 4)));
+        const pad = 4;
+        const x = Math.max(0, Math.floor(rect.left - pad));
+        const y = Math.max(0, Math.floor(rect.top - pad));
+        const w = Math.max(1, Math.min(canvasEl.width - x, Math.ceil(rect.width + pad * 2)));
+        const h = Math.max(1, Math.min(canvasEl.height - y, Math.ceil(rect.height + pad * 2)));
+        const ix0 = Math.max(0, Math.floor(rect.left));
+        const iy0 = Math.max(0, Math.floor(rect.top));
+        const ix1 = Math.min(canvasEl.width, Math.ceil(rect.left + rect.width));
+        const iy1 = Math.min(canvasEl.height, Math.ceil(rect.top + rect.height));
         const d = ctx.getImageData(x, y, w, h).data;
         const bg = this._parseRgb(bgColor) || [255,255,255];
         let variance = 0, n = 0;
-        for (let i = 0; i < d.length; i += 16) { // sample
-          const dr = d[i]-bg[0], dg=d[i+1]-bg[1], db=d[i+2]-bg[2];
-          variance += dr*dr + dg*dg + db*db;
-          n++;
+        for (let py = 0; py < h; py += 2) {
+          for (let px = 0; px < w; px += 2) {
+            const ax = x + px, ay = y + py;
+            if (ax >= ix0 && ax < ix1 && ay >= iy0 && ay < iy1) continue; // skip text interior
+            const i = (py * w + px) * 4;
+            const dr = d[i] - bg[0], dg = d[i + 1] - bg[1], db = d[i + 2] - bg[2];
+            variance += dr * dr + dg * dg + db * db;
+            n++;
+          }
         }
-        const meanVar = n ? variance / n : 0;
-        return meanVar < 900; // fairly uniform (e.g. screenshots/forms)
+        return n ? (variance / n) < 1200 : false;
       } catch (e) { return false; }
     },
 
