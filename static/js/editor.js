@@ -583,7 +583,7 @@
       const text = String(s.text || '');
       const chars = Array.from(text);
       const targetH = Math.max(8, Number(s.word.height) || 16);
-      let fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
+      let fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.92)));
       const families = ['Arial', 'Helvetica', '"Segoe UI"', '"Nirmala UI"', '"Noto Sans"', '"Arial Unicode MS"', 'sans-serif'];
       if (s.word.fontName) families.unshift(s.word.fontName);
       if (s.word.serif) families.unshift('Georgia', '"Times New Roman"', 'serif');
@@ -591,7 +591,7 @@
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
       const padX = Math.max(4, Math.round(targetH * 0.2));
-      const padY = Math.max(4, Math.round(targetH * 0.2));
+      const padY = Math.max(4, Math.round(targetH * 0.25));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
         measure.font = makeFont(px);
@@ -601,9 +601,11 @@
         return { asc, desc, h: asc + desc };
       };
       let box = fitProbe(fontPx);
-      if (box.h > 0) {
-        const scale = Math.max(0.72, Math.min(1.15, (targetH * 0.9) / box.h));
-        if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); box = fitProbe(fontPx); }
+      // Only scale down when clearly oversized; never shrink normal text.
+      if (box.h > targetH * 1.15) {
+        const scale = Math.max(0.82, Math.min(1.0, (targetH * 0.98) / box.h));
+        fontPx = Math.max(8, Math.round(fontPx * scale));
+        box = fitProbe(fontPx);
       }
       const font = makeFont(fontPx);
       measure.font = font;
@@ -673,9 +675,12 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Anchor to original detected word position (prevents right-shift).
+      // Center within original detected box, but keep a fixed left bias so it doesn't drift right.
       const wordLeft = Number(s.word.left) || 0;
-      const textStartX = wordLeft;
+      const wordW = Math.max(1, Number(s.word.width) || total);
+      const centered = wordLeft + ((wordW - total) / 2);
+      // bias slightly left of geometric center for amount strings (? + digits)
+      const textStartX = centered - Math.max(1, fontPx * 0.08);
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
