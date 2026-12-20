@@ -2080,11 +2080,12 @@
 
       dom.input.addEventListener('input', () => {
         if (!self.stampEdit) return;
-        const value = dom.input.value;
-        if (value !== self.stampEdit.text) {
-          self.stampEdit.text = value;
-          const rawCaret = dom.input.selectionStart != null ? dom.input.selectionStart : value.length;
-          self.stampEdit.caret = Array.from(value.slice(0, rawCaret)).length;
+        const value = dom.input.value || '';
+        if (value.length) {
+          const arr = Array.from(self.stampEdit.text);
+          arr.splice(self.stampEdit.caret, 0, ...Array.from(value));
+          self.stampEdit.text = arr.join('');
+          self.stampEdit.caret += Array.from(value).length;
           self._renderStampEdit();
         }
         dom.input.value = '';
