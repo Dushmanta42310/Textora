@@ -683,7 +683,7 @@
       const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
-      const padX = Math.max(8, Math.round(targetH * 0.35));
+      const padX = Math.max(6, Math.round(targetH * 0.25));
       const padY = Math.max(2, Math.round(targetH * 0.12));
       const measure = document.createElement('canvas').getContext('2d');
       const fitProbe = (px) => {
@@ -695,38 +695,42 @@
       };
       let box = fitProbe(fontPx);
       if (box.h > 0) {
-        const scale = Math.max(0.72, Math.min(1.25, (targetH * 0.92) / box.h));
+        const scale = Math.max(0.72, Math.min(1.2, (targetH * 0.92) / box.h));
         if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); box = fitProbe(fontPx); }
       }
       const font = makeFont(fontPx);
       measure.font = font;
       measure.textBaseline = 'alphabetic';
-      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Nirmala UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI Symbol","Segoe UI","Nirmala UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
 
-      const positions = [padX];
-      let x = padX;
-      const needsFallback = (ch) => {
-        if (!ch) return false;
-        if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return true;
-        return /[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch);
-      };
       const fontForChar = (ch) => {
-        if (needsFallback(ch)) return fallbackFont;
+        if (!ch) return font;
+        if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return fallbackFont;
+        if (/[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch)) return fallbackFont;
         const w = measure.measureText(ch).width;
-        if (w < 0.5 && String(ch).trim()) return fallbackFont;
+        if ((!isFinite(w) || w < 0.05) && String(ch).trim()) return fallbackFont;
         return font;
       };
       const widthForChar = (ch) => {
         const use = fontForChar(ch);
-        const ctxm = (use === font) ? measure : (() => { const c = document.createElement('canvas').getContext('2d'); c.font = use; c.textBaseline = 'alphabetic'; return c; })();
-        const w = ctxm.measureText(ch).width;
-        return Math.max(1, w || (fontPx * 0.5));
+        const mctx = document.createElement('canvas').getContext('2d');
+        mctx.font = use;
+        mctx.textBaseline = 'alphabetic';
+        const w = mctx.measureText(ch).width;
+        if (ch === ' ') return Math.max(fontPx * 0.28, w || fontPx * 0.32);
+        return Math.max(1, w || fontPx * 0.55);
       };
+
+      const positions = [padX];
+      let x = padX;
       for (let i = 0; i < chars.length; i++) {
         x += widthForChar(chars[i]);
         positions.push(x);
       }
       const total = Math.max(1, x - padX);
+
+      // Horizontal placement: keep original left anchor; if shorter than original box, keep left (natural for numbers/names).
+      const textStartX = Number(s.word.left) || 0;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
@@ -734,7 +738,6 @@
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
       ctx.imageSmoothingEnabled = true;
-      ctx.font = font;
       ctx.fillStyle = s.word.textColor || '#222222';
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
@@ -743,17 +746,15 @@
       const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
       const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
       const textH = ascent + descent;
-      // Prefer original baseline for exact vertical placement; fallback to centered.
       const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
-      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > targetH * 0.3 && baselineFromTop < targetH * 1.6)
+      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > targetH * 0.25 && baselineFromTop < targetH * 1.8)
         ? padY + Math.round(baselineFromTop)
         : padY + Math.round((targetH - textH) / 2 + ascent);
 
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
-        const px = positions[i];
         ctx.font = fontForChar(ch);
-        ctx.fillText(ch, px, baselineY);
+        ctx.fillText(ch, positions[i], baselineY);
       }
 
       s.canvas = canvas;
@@ -761,8 +762,8 @@
       s.pad = padX;
       s.padX = padX; s.padY = padY;
       s.baselineY = baselineY;
-      s.displayLeft = Math.round(s.word.left - padX);
-      s.displayTop = Math.round(s.word.top - padY);
+      s.displayLeft = Math.round(textStartX - padX);
+      s.displayTop = Math.round((Number(s.word.top) || 0) - padY);
 
       const el = s.dom.canvas;
       el.width = cw; el.height = chh;
