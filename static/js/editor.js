@@ -528,30 +528,13 @@
         if (cp === 0x20B9 || cp === 0x20A8) return '\u20B9';
         return ch;
       };
-      const forceFallback = (ch) => {
-        const c = normalizeChar(ch);
-        return isRupee(c) || /[\u20AC\u00A3\u00A5]/.test(c || '');
-      };
       const fontForChar = (ch) => {
         const c = normalizeChar(ch);
         if (!c) return font;
-        if (forceFallback(c)) return fallbackFont;
+        if (isRupee(c) || /[\u20AC\u00A3\u00A5]/.test(c)) return fallbackFont;
         const w = measure.measureText(c).width;
         if ((!isFinite(w) || w < 0.05) && String(c).trim()) return fallbackFont;
         return font;
-      };
-      const getGlyphPatch = (ch) => {
-        const c = normalizeChar(ch);
-        if (!c || c === ' ') return null;
-        // prefer exact patch from this word's captured glyphs
-        if (Array.isArray(s.word.glyphs)) {
-          const local = s.word.glyphs.find(g => g && (g.char === c || (isRupee(c) && isRupee(g.char))) && g.patch);
-          if (local) return local;
-        }
-        const found = this._findGlyph(c, s.word.fontKey, s.word.textColor);
-        if (found) return found;
-        if (isRupee(c)) return this._findGlyph('\u20B9', s.word.fontKey, s.word.textColor) || this._findGlyph('?', s.word.fontKey, s.word.textColor);
-        return null;
       };
       const widthForChar = (ch) => {
         const c = normalizeChar(ch);
@@ -559,20 +542,10 @@
           const sw = measure.measureText(' ').width;
           return Math.max(fontPx * 0.28, sw || fontPx * 0.32);
         }
-        const patch = getGlyphPatch(c);
-        if (patch && patch.patch) {
-          const ph = Number(patch.height) || patch.patch.height || targetH;
-          const scale = targetH / Math.max(1, ph);
-          return Math.max(2, (Number(patch.advance) || patch.patch.width) * scale);
-        }
-        if (isRupee(c)) {
-          const w = fallbackMeasure.measureText('\u20B9').width;
-          return Math.max(fontPx * 0.56, w || 0, 6);
-        }
         const use = fontForChar(c);
         const mctx = (use === font) ? measure : fallbackMeasure;
         const w = mctx.measureText(c).width;
-        if ((!isFinite(w) || w < 0.05) && String(c).trim()) return Math.max(fontPx * 0.6, 8);
+        if ((!isFinite(w) || w < 0.05) && String(c).trim()) return Math.max(fontPx * 0.5, 6);
         return Math.max(1, w);
       };
 
@@ -593,7 +566,7 @@
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = true;
       const _bg = this._parseRgb(s.word.bgColor) || [255,255,255];
       const _tx = this._parseRgb(s.word.textColor) || [34,34,34];
       const _lumBg = 0.299*_bg[0]+0.587*_bg[1]+0.114*_bg[2];
@@ -618,23 +591,10 @@
         const raw = chars[i];
         const ch = normalizeChar(raw);
         const px = positions[i];
-        if (isRupee(ch)) {
-          // Prefer original captured rupee patch (keeps original look) if available.
-          const rupeePatch = getGlyphPatch(ch);
-          if (rupeePatch && rupeePatch.patch) {
-            const ph = Number(rupeePatch.height) || rupeePatch.patch.height || targetH;
-            const scale = targetH / Math.max(1, ph);
-            const dw = Math.max(1, Math.round(rupeePatch.patch.width * scale));
-            const dh = Math.max(1, Math.round(rupeePatch.patch.height * scale));
-            const dx = Math.round(px - ((rupeePatch.originX || 0) * scale));
-            const dy = Math.round(baselineY - ((rupeePatch.baselineY || ph) * scale));
-            ctx.imageSmoothingEnabled = false;
-            ctx.drawImage(rupeePatch.patch, dx, dy, dw, dh);
-            continue;
-          }
 
-          // Font fallback first (test offscreen to avoid double-draw mess).
-          let fontHasGlyph = false;
+        if (isRupee(ch)) {
+          // draw ? with font; if missing, draw clean fallback shape (single path, no double-draw)
+          let hasGlyph = false;
           try {
             const test = document.createElement('canvas');
             test.width = Math.max(10, Math.ceil(fontPx));
@@ -646,16 +606,13 @@
             tctx.clearRect(0,0,test.width,test.height);
             tctx.fillText('\u20B9', 1, Math.ceil(fontPx * 0.95));
             const td = tctx.getImageData(0,0,test.width,test.height).data;
-            let ink = 0;
-            for (let pi=3; pi<td.length; pi+=4) if (td[pi] > 12) ink++;
-            fontHasGlyph = ink > 10;
-          } catch (_) { fontHasGlyph = true; }
+            let ink = 0; for (let pi=3; pi<td.length; pi+=4) if (td[pi] > 12) ink++;
+            hasGlyph = ink > 10;
+          } catch (_) { hasGlyph = true; }
 
-          if (fontHasGlyph) {
-            ctx.imageSmoothingEnabled = true;
+          if (hasGlyph) {
             ctx.font = fallbackFont;
             ctx.fillStyle = drawColor;
-            ctx.textBaseline = 'alphabetic';
             ctx.fillText('\u20B9', px, baselineY);
           } else {
             const rx = px;
@@ -672,13 +629,8 @@
             ctx.beginPath();
             ctx.moveTo(rx, top); ctx.lineTo(right, top);
             ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-            ctx.stroke();
-            ctx.beginPath();
             ctx.moveTo(rx + fontPx * 0.02, top);
             ctx.bezierCurveTo(rx + fontPx * 0.56, top + fontPx * 0.02, rx + fontPx * 0.56, mid - fontPx * 0.02, rx + fontPx * 0.22, mid);
-            ctx.stroke();
-            ctx.beginPath();
-            ctx.moveTo(rx + fontPx * 0.22, mid);
             ctx.lineTo(right, ry);
             ctx.stroke();
             ctx.restore();
@@ -686,21 +638,8 @@
           continue;
         }
 
-        const patch = getGlyphPatch(ch);
-        if (patch && patch.patch) {
-          const ph = Number(patch.height) || patch.patch.height || targetH;
-          const scale = targetH / Math.max(1, ph);
-          const dw = Math.max(1, Math.round(patch.patch.width * scale));
-          const dh = Math.max(1, Math.round(patch.patch.height * scale));
-          const dx = Math.round(px - ((patch.originX || 0) * scale));
-          const dy = Math.round(baselineY - ((patch.baselineY || ph) * scale));
-          ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(patch.patch, dx, dy, dw, dh);
-          continue;
-        }
-
-        ctx.imageSmoothingEnabled = true;
         ctx.font = fontForChar(ch);
+        ctx.fillStyle = drawColor;
         ctx.fillText(ch, px, baselineY);
       }
 
