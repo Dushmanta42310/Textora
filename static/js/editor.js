@@ -737,9 +737,10 @@
       const total = Math.max(1, x - padX);
 
       // Center within original word box when text fits; left-anchor when it overflows.
+      // Leading/trailing spaces in text naturally shift placement (so space/backspace can nudge).
       const wordLeft = Number(s.word.left) || 0;
       const wordW = Number(s.word.width) || total;
-      const textStartX = (total <= wordW) ? Math.round(wordLeft + (wordW - total) / 2) : wordLeft;
+      const textStartX = (total <= wordW) ? Math.round(wordLeft + ((wordW - total) / 2)) : wordLeft;
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
