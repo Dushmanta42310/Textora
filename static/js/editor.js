@@ -592,6 +592,7 @@
       const colors = this._sampleRegionColors(source, word.left, word.top, word.width, word.height);
       word.textColor = colors.textColor;
       word.bgColor = colors.bgColor;
+      if (!word.fontSize) word.fontSize = Math.max(8, Number(word.height) || 16);
       if (typeof word.tracking !== 'number') {
         word.tracking = this._wordTracking(word, this._symbolsForWord(word));
       }
@@ -689,28 +690,42 @@
       if (!s) return;
       const chars = Array.from(s.text);
       const tracking = s.word.tracking || 0;
-      const spaceW = this._spaceWidth(s.word);
+      const targetH = Math.max(8, Number(s.word.height) || Number(s.word.fontSize) || 16);
+      const spaceW = Math.max(3, targetH * 0.32);
       const glyphs = chars.map(ch => {
         if (ch === ' ') return null;
         return this._findGlyph(ch, s.word.fontKey, s.word.textColor) || this._synthesizeGlyph(ch, s.word, s.word.textColor);
       });
-      const advances = chars.map((ch, i) => ch === ' ' ? spaceW : Math.max(2, glyphs[i].advance));
+      const scales = chars.map((ch, i) => {
+        if (ch === ' ') return 1;
+        const g = glyphs[i];
+        const gh = Number(g.height) || g.patch.height || targetH;
+        return Math.max(0.6, Math.min(1.8, targetH / Math.max(1, gh)));
+      });
+      const advances = chars.map((ch, i) => {
+        if (ch === ' ') return spaceW;
+        const g = glyphs[i];
+        return Math.max(2, (Number(g.advance) || g.patch.width) * scales[i]);
+      });
       const total = advances.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
-      const pad = Math.max(6, Math.round(Math.max(s.word.height, s.word.fontSize || 0) * 0.5));
+      const pad = Math.max(6, Math.round(targetH * 0.6));
       const cw = Math.max(8, Math.ceil(total + pad * 2));
-      const chh = Math.max(8, Math.ceil(s.word.height + pad * 2));
+      const chh = Math.max(8, Math.ceil(targetH + pad * 2));
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      const baselineY = pad + Math.max(8, s.word.fontSize || s.word.height);
+      const baselineY = pad + targetH;
       const positions = [];
       let x = pad;
       chars.forEach((ch, i) => {
         positions.push(x);
         if (ch !== ' ') {
           const g = glyphs[i];
-          ctx.drawImage(g.patch, Math.round(x - g.originX), Math.round(baselineY - g.baselineY));
+          const sc = scales[i];
+          const dw = g.patch.width * sc;
+          const dh = g.patch.height * sc;
+          ctx.drawImage(g.patch, Math.round(x - (g.originX * sc)), Math.round(baselineY - (g.baselineY * sc)), Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
         }
         x += advances[i] + tracking;
       });
@@ -736,10 +751,10 @@
 
       const caret = s.dom.caret;
       caret.style.left = (s.displayLeft + (positions[Math.min(s.caret, positions.length - 1)] || 0)) + 'px';
-      caret.style.top = (s.displayTop + baselineY - Math.max(8, s.word.fontSize || s.word.height) * 0.9) + 'px';
-      caret.style.height = Math.max(12, s.word.height * 1.15) + 'px';
+      caret.style.top = (s.displayTop + baselineY - targetH) + 'px';
+      caret.style.height = Math.max(12, targetH * 1.1) + 'px';
       s.dom.input.style.left = (s.displayLeft + positions[Math.min(s.caret, positions.length - 1)]) + 'px';
-      s.dom.input.style.top = (s.displayTop + baselineY - s.word.height) + 'px';
+      s.dom.input.style.top = (s.displayTop + baselineY - targetH) + 'px';
     },
 
     _moveStampCaret(delta) {
