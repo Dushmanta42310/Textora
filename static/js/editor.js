@@ -756,13 +756,20 @@
           if (!off) return;
           // Clean destination area too (handles typed text longer than original word).
           const dest = {
-            left: Math.max(0, Math.floor(s.displayLeft)),
-            top: Math.max(0, Math.floor(s.displayTop)),
-            width: Math.min(this.baseWidth, Math.ceil(s.canvas.width)),
-            height: Math.min(this.baseHeight, Math.ceil(s.canvas.height))
+            left: Math.max(0, Math.floor(Math.min(s.displayLeft, s.restore ? s.restore.x : s.displayLeft))),
+            top: Math.max(0, Math.floor(Math.min(s.displayTop, s.restore ? s.restore.y : s.displayTop))),
+            right: Math.min(this.baseWidth, Math.ceil(Math.max(s.displayLeft + s.canvas.width, s.restore ? (s.restore.x + s.restore.w) : (s.displayLeft + s.canvas.width)))),
+            bottom: Math.min(this.baseHeight, Math.ceil(Math.max(s.displayTop + s.canvas.height, s.restore ? (s.restore.y + s.restore.h) : (s.displayTop + s.canvas.height))))
           };
-          const inpainted = await this._inpaintRegions([dest], 1);
-          if (inpainted) off = inpainted;
+          const cleanRect = { left: dest.left, top: dest.top, width: Math.max(1, dest.right - dest.left), height: Math.max(1, dest.bottom - dest.top) };
+          const inpainted = await this._inpaintRegions([cleanRect], 1);
+          if (inpainted) {
+            off = inpainted;
+          } else {
+            // Fallback: clear using local sampled background color/heuristic (prevents overlap when backend unavailable).
+            const colors = { bgColor: s.word.bgColor || '#ffffff', textColor: s.word.textColor || '#222222' };
+            this._removeTextFromRegion(off, cleanRect.left, cleanRect.top, cleanRect.width, cleanRect.height, colors);
+          }
           off.getContext('2d').drawImage(s.canvas, s.displayLeft, s.displayTop);
           this._setBackgroundFromCanvas(off, () => {
             this.canvas.requestRenderAll();
