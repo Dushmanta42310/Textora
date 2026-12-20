@@ -511,46 +511,28 @@
     },
 
     _synthesizeGlyph(ch, word, colorHint) {
-      const size = Math.max(8, Number(word.fontSize) || Number(word.height) || 16);
-      const families = [word.fontName, word.serif ? 'Georgia' : 'Arial', 'Arial', 'Times New Roman'].filter(Boolean);
-      const familyStr = families.map(f => '"' + f + '"').join(', ') || '"Arial"';
-      const font = [word.italic ? 'italic' : '', word.bold ? 'bold' : '', size + 'px', familyStr].filter(Boolean).join(' ');
-      const pad = Math.max(4, Math.round(size * 0.35));
+      const targetH = Math.max(8, Number(word.height) || Number(word.fontSize) || 16);
+      const size = Math.max(8, Number(word.fontSize) || Math.round(targetH * 0.85));
+      const families = [word.fontName, word.serif ? 'Georgia, "Times New Roman", serif' : 'Arial, Helvetica, sans-serif', 'Arial', 'sans-serif'].filter(Boolean);
+      const familyStr = families.map(f => f.indexOf(',') >= 0 ? f : '"' + f + '"').join(', ');
+      const font = [word.italic ? 'italic' : '', word.bold ? '700' : '400', size + 'px', familyStr].filter(Boolean).join(' ');
+      const pad = Math.max(3, Math.round(size * 0.2));
       const probe = document.createElement('canvas').getContext('2d');
       probe.font = font;
       const m = probe.measureText(ch);
-      const width = Math.max(2, m.width);
-      const ascent = Math.max(size * 0.8, m.actualBoundingBoxAscent || 0);
-      const descent = Math.max(size * 0.25, m.actualBoundingBoxDescent || 0);
+      const width = Math.max(2, Math.ceil(m.width));
+      const ascent = Math.max(size * 0.75, Math.ceil((m.actualBoundingBoxAscent || size * 0.8)));
+      const descent = Math.max(1, Math.ceil((m.actualBoundingBoxDescent || size * 0.2)));
       const patch = document.createElement('canvas');
-      patch.width = Math.ceil(width + pad * 2);
-      patch.height = Math.ceil(ascent + descent + pad * 2);
+      patch.width = Math.max(1, Math.ceil(width + pad * 2));
+      patch.height = Math.max(1, Math.ceil(ascent + descent + pad * 2));
       const ctx = patch.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
       ctx.font = font;
       ctx.fillStyle = colorHint || word.textColor || '#222222';
       ctx.textBaseline = 'alphabetic';
       ctx.textAlign = 'left';
-      ctx.imageSmoothingEnabled = true;
-      ctx.globalAlpha = 0.92;
       ctx.fillText(ch, pad, pad + ascent);
-      ctx.globalAlpha = 0.35;
-      ctx.fillText(ch, pad, pad + ascent);
-      try {
-        const img = ctx.getImageData(0, 0, patch.width, patch.height);
-        const d = img.data;
-        const copy = new Uint8ClampedArray(d);
-        const w = patch.width, h = patch.height;
-        for (let y = 1; y < h - 1; y++) {
-          for (let x = 1; x < w - 1; x++) {
-            const i = (y * w + x) * 4 + 3;
-            const a = copy[i];
-            if (a === 0 || a === 255) continue;
-            const avg = (copy[i - 4] + copy[i + 4] + copy[i - w * 4] + copy[i + w * 4] + a * 2) / 6;
-            d[i] = Math.round(avg);
-          }
-        }
-        ctx.putImageData(img, 0, 0);
-      } catch (e) {}
       return {
         char: ch,
         patch: patch,
@@ -558,7 +540,7 @@
         originY: pad,
         baselineY: pad + ascent,
         advance: width,
-        height: ascent + descent,
+        height: targetH,
         fontKey: word.fontKey || '|',
         color: colorHint,
         score: 0,
@@ -694,26 +676,21 @@
         if (ch === ' ') return null;
         return this._findGlyph(ch, s.word.fontKey, s.word.textColor) || this._synthesizeGlyph(ch, s.word, s.word.textColor);
       });
-      const scales = chars.map((ch) => {
-        if (ch === ' ') return 1;
-        // Uniform scale keeps all chars in same word proportion (prevents 'o' becoming as tall as 'H').
-        return baseScale;
-      });
+      const scales = chars.map(() => baseScale);
       const advances = chars.map((ch, i) => {
         if (ch === ' ') return spaceW;
         const g = glyphs[i];
         return Math.max(2, (Number(g.advance) || g.patch.width) * scales[i]);
       });
       const total = advances.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
-      const pad = Math.max(6, Math.round(targetH * 0.6));
+      const pad = Math.max(8, Math.round(targetH * 0.75));
       const cw = Math.max(8, Math.ceil(total + pad * 2));
       const chh = Math.max(8, Math.ceil(targetH + pad * 2));
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = chh;
       const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = 'high';
+      ctx.imageSmoothingEnabled = false; // avoid blur/noise on crisp UI text
       const baselineY = pad + baselineOffset;
       const positions = [];
       let x = pad;
@@ -722,9 +699,11 @@
         if (ch !== ' ') {
           const g = glyphs[i];
           const sc = scales[i];
-          const dw = g.patch.width * sc;
-          const dh = g.patch.height * sc;
-          ctx.drawImage(g.patch, Math.round(x - (g.originX * sc)), Math.round(baselineY - (g.baselineY * sc)), Math.max(1, Math.round(dw)), Math.max(1, Math.round(dh)));
+          const dw = Math.max(1, Math.round(g.patch.width * sc));
+          const dh = Math.max(1, Math.round(g.patch.height * sc));
+          const dx = Math.round(x - (g.originX * sc));
+          const dy = Math.round(baselineY - (g.baselineY * sc));
+          ctx.drawImage(g.patch, dx, dy, dw, dh);
         }
         x += advances[i] + tracking;
       });
@@ -745,6 +724,7 @@
       el.style.width = cw + 'px';
       el.style.height = chh + 'px';
       const ctxEl = el.getContext('2d');
+      ctxEl.imageSmoothingEnabled = false;
       ctxEl.clearRect(0, 0, cw, chh);
       ctxEl.drawImage(canvas, 0, 0);
 
