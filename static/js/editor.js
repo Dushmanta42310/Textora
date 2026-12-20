@@ -1,4 +1,4 @@
-﻿/**
+/**
  * editor.js
  * Manages the Fabric.js canvas: image loading, zoom, layers, selection,
  * text editing, adjustments, history (undo/redo), and export.
@@ -730,61 +730,36 @@
       const positions = [padX];
       let x = padX;
       for (let i = 0; i < chars.length; i++) {
-        x += widthForChar(chars[i]);
-        positions.push(x);
-      }
-      const total = Math.max(1, x - padX);
-
-      // Left-anchor to original word start. User can add leading space / backspace to nudge.
-      const wordLeft = Number(s.word.left) || 0;
-      const textStartX = wordLeft;
-      const cw = Math.max(8, Math.ceil(total + padX * 2));
-      const chh = Math.max(8, Math.ceil(targetH + padY * 2));
-      const canvas = document.createElement('canvas');
-      canvas.width = cw;
-      canvas.height = chh;
-      const ctx = canvas.getContext('2d');
-      ctx.imageSmoothingEnabled = true;
-      ctx.fillStyle = s.word.textColor || '#222222';
-      ctx.textBaseline = 'alphabetic';
-      ctx.textAlign = 'left';
-
-      const m = measure.measureText(text || 'Mg₹0123456789');
-      const ascent = Math.max(fontPx * 0.7, m.actualBoundingBoxAscent || fontPx * 0.8);
-      const descent = Math.max(0, m.actualBoundingBoxDescent || fontPx * 0.2);
-      const textH = ascent + descent;
-      const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
-      const baselineY = (isFinite(baselineFromTop) && baselineFromTop > targetH * 0.25 && baselineFromTop < targetH * 1.8)
-        ? padY + Math.round(baselineFromTop)
-        : padY + Math.round((targetH - textH) / 2 + ascent);
-
-      for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        if (ch === '₹') {
-          // Always draw ₹ via manual glyph to guarantee visibility across fonts.
-          const rx = px;
-          const ry = baselineY;
-          const top = ry - fontPx * 0.78;
-          const mid = ry - fontPx * 0.42;
-          const right = rx + fontPx * 0.58;
-          const stroke = Math.max(1, fontPx * 0.085);
-          ctx.save();
-          ctx.strokeStyle = ctx.fillStyle;
-          ctx.lineWidth = stroke;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(rx, top); ctx.lineTo(right, top);
-          ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
-          ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.52, top + fontPx * 0.05, rx + fontPx * 0.2, mid);
-          ctx.lineTo(right, ry);
-          ctx.stroke();
-          ctx.restore();
-          continue;
-        }
-        ctx.font = fontForChar(ch);
+        const useFont = fontForChar(ch);
+        ctx.font = useFont;
         ctx.fillText(ch, px, baselineY);
+
+        if (ch === '₹') {
+          const mctx = (useFont === font) ? measure : fallbackMeasure;
+          const gw = mctx.measureText('₹').width;
+          if (!isFinite(gw) || gw < 0.5) {
+            const rx = px;
+            const ry = baselineY;
+            const top = ry - fontPx * 0.78;
+            const mid = ry - fontPx * 0.42;
+            const right = rx + Math.max(fontPx * 0.55, 6);
+            const stroke = Math.max(1, fontPx * 0.085);
+            ctx.save();
+            ctx.strokeStyle = s.word.textColor || '#222222';
+            ctx.lineWidth = stroke;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(rx, top); ctx.lineTo(right, top);
+            ctx.moveTo(rx, mid); ctx.lineTo(right, mid);
+            ctx.moveTo(rx, top); ctx.quadraticCurveTo(rx + fontPx * 0.5, top + fontPx * 0.05, rx + fontPx * 0.18, mid);
+            ctx.lineTo(right, ry);
+            ctx.stroke();
+            ctx.restore();
+          }
+        }
       }
 
       s.canvas = canvas;
