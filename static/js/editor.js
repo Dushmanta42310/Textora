@@ -364,16 +364,13 @@
     _restoreLeadingSymbol(sourceCanvas, word, colors) {
       try {
         const raw = String(word.text || '');
-        const hasRupee = /^[\u20B9\u20A8?]/.test(raw);
-        const looksNumeric = /[0-9]/.test(raw);
-        // capture when OCR already saw rupee OR when number likely had a currency symbol just before it
-        if (!hasRupee && !looksNumeric) return;
-        // If a rupee glyph was already captured, don't add another.
+        const hasRupee = /(^|[\s])[\u20B9\u20A8?]/.test(raw) || /^[\u20B9\u20A8?]/.test(raw);
+        // Only recover when OCR/text already indicates a rupee symbol. Never guess for plain numbers.
+        if (!hasRupee) return;
         if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && (g.char === '\u20B9' || g.char === '?' || g.char === '\u20A8'))) return;
 
-        // Look at a small strip left of the first detected symbol/word box.
         const first = (word.symbols && word.symbols[0]) ? word.symbols[0] : { left: word.left, top: word.top, width: Math.max(2, word.width * 0.2), height: word.height };
-        const lookW = Math.max(8, Math.round((Number(word.height) || 16) * (hasRupee ? 1.0 : 0.9)));
+        const lookW = Math.max(8, Math.round((Number(word.height) || 16) * 1.0));
         const sx = Math.max(0, Math.floor((Number(first.left) || word.left) - lookW));
         const sy = Math.max(0, Math.floor((Number(word.top) || 0) - 2));
         const sw = Math.max(4, Math.floor((Number(first.left) || word.left) - sx + 2));
@@ -396,17 +393,11 @@
             }
           }
         }
-        if (maxX < 0) return;
+        if (maxX < 0 || solid < 8) return;
         const pad = 1;
         minX = Math.max(0, minX-pad); minY = Math.max(0, minY-pad);
         maxX = Math.min(sw-1, maxX+pad); maxY = Math.min(sh-1, maxY+pad);
         const pw = maxX-minX+1, ph = maxY-minY+1;
-        const area = pw * ph;
-        const fillRatio = solid / Math.max(1, area);
-        // Heuristic: symbol-like blob (not empty, not a full border/noise)
-        const plausibleSymbol = pw >= 3 && ph >= Math.max(6, sh * 0.35) && pw <= Math.max(10, sw * 0.95) && solid >= 10 && fillRatio < 0.75;
-        if (!hasRupee && !plausibleSymbol) return;
-        if (hasRupee && solid < 8) return;
         if (pw < 3 || ph < 3) return;
 
         const patch = document.createElement('canvas');
@@ -440,23 +431,7 @@
         };
         word.glyphs = Array.isArray(word.glyphs) ? word.glyphs : [];
         word.glyphs.unshift(entry);
-        // also adjust word left/width so we don't erase symbol area unexpectedly when editing
-        const symLeft = sx + minX;
-        if (symLeft < word.left) {
-          const diff = word.left - symLeft;
-          word.left = symLeft;
-          word.width = (Number(word.width)||0) + diff;
-          if (Array.isArray(word.symbols)) {
-            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 95 });
-          }
-          word.text = '\u20B9' + String(word.text || '').replace(/^[\u20B9\u20A8?\s]+/,'');
-        } else if (!hasRupee) {
-          // keep text consistent so stamp edit shows the symbol
-          if (Array.isArray(word.symbols)) {
-            word.symbols.unshift({ text:'\u20B9', left:symLeft, top:sy+minY, width:pw, height:ph, baseline: word.baseline, confidence: 95 });
-          }
-          word.text = '\u20B9' + String(word.text || '');
-        }
+        // Do not mutate word.text/left/width here; avoid layout corruption.
       } catch (e) {}
     },
 
