@@ -677,15 +677,15 @@
       const chars = Array.from(text);
       const targetH = Math.max(8, Number(s.word.height) || 16);
       let fontPx = Math.max(8, Math.round(Number(s.word.fontSize) || (targetH * 0.82)));
-      const families = ['Arial', 'Helvetica', '"Segoe UI"', '"Noto Sans"', '"Arial Unicode MS"', 'sans-serif'];
+      const families = ['Arial', 'Helvetica', '"Segoe UI"', '"Nirmala UI"', '"Noto Sans"', '"Arial Unicode MS"', 'sans-serif'];
       if (s.word.fontName) families.unshift(s.word.fontName);
       if (s.word.serif) families.unshift('Georgia', '"Times New Roman"', 'serif');
       const familyStr = families.map(f => (f.indexOf(',') >= 0 || f.indexOf('"') >= 0) ? f : '"' + f + '"').join(', ');
       const makeFont = (px) => [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', px + 'px', familyStr].join(' ');
 
-      const pad = Math.max(12, Math.round(targetH * 0.9));
+      const padX = Math.max(10, Math.round(targetH * 0.6));
+      const padY = Math.max(2, Math.round(targetH * 0.15));
       const measure = document.createElement('canvas').getContext('2d');
-      // Fit font size to original word box height so replacement stays same size.
       const fitProbe = (px) => {
         measure.font = makeFont(px);
         const mm = measure.measureText(text || 'Mg₹0123456789');
@@ -695,33 +695,31 @@
       };
       let textH = fitProbe(fontPx);
       if (textH > 0) {
-        const scale = Math.max(0.7, Math.min(1.4, (targetH * 0.96) / textH));
-        if (Math.abs(scale - 1) > 0.03) {
-          fontPx = Math.max(6, Math.round(fontPx * scale));
-          textH = fitProbe(fontPx);
-        }
+        const scale = Math.max(0.72, Math.min(1.35, (targetH * 0.94) / textH));
+        if (Math.abs(scale - 1) > 0.03) { fontPx = Math.max(6, Math.round(fontPx * scale)); textH = fitProbe(fontPx); }
       }
       const font = makeFont(fontPx);
       measure.font = font;
       measure.textBaseline = 'alphabetic';
+      const fallbackFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Nirmala UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
 
-      const positions = [pad];
-      let x = pad;
+      const positions = [padX];
+      let x = padX;
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         let w = measure.measureText(ch).width;
-        // If symbol glyph is missing (e.g. ₹ on some fonts), retry with explicit fallback fonts.
-        if (w < 0.5 && ch.trim()) {
+        if ((w < 0.5 && ch.trim()) || ch === '₹') {
           const sym = document.createElement('canvas').getContext('2d');
-          sym.font = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
-          w = sym.measureText(ch).width || fontPx * 0.6;
+          sym.font = fallbackFont;
+          const sw = sym.measureText(ch).width;
+          if (sw > w) w = sw;
         }
         x += Math.max(1, w);
         positions.push(x);
       }
-      const total = Math.max(1, x - pad);
-      const cw = Math.max(8, Math.ceil(total + pad * 2));
-      const chh = Math.max(8, Math.ceil(targetH + pad * 2));
+      const total = Math.max(1, x - padX);
+      const cw = Math.max(8, Math.ceil(total + padX * 2));
+      const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
       canvas.width = cw;
       canvas.height = chh;
@@ -738,27 +736,23 @@
       textH = ascent + descent;
       const baselineFromTop = Number(s.word.baseline) - Number(s.word.top);
       const baselineY = (isFinite(baselineFromTop) && baselineFromTop > 0 && baselineFromTop < targetH * 2)
-        ? pad + Math.round(baselineFromTop)
-        : pad + Math.round((targetH - textH) / 2 + ascent);
+        ? padY + Math.round(baselineFromTop)
+        : padY + Math.round((targetH - textH) / 2 + ascent);
 
-      // Draw each char (allows symbol fallback if needed)
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        let useFont = font;
-        if (measure.measureText(ch).width < 0.5 && ch.trim()) {
-          useFont = [s.word.italic ? 'italic' : 'normal', s.word.bold ? '700' : '400', fontPx + 'px', '"Segoe UI","Noto Sans","Arial Unicode MS","Arial",sans-serif'].join(' ');
-        }
-        ctx.font = useFont;
+        ctx.font = ((measure.measureText(ch).width < 0.5 && ch.trim()) || ch === '₹') ? fallbackFont : font;
         ctx.fillText(ch, px, baselineY);
       }
 
       s.canvas = canvas;
       s.positions = positions;
-      s.pad = pad;
+      s.pad = padX;
+      s.padX = padX; s.padY = padY;
       s.baselineY = baselineY;
-      s.displayLeft = Math.round(s.word.left - pad);
-      s.displayTop = Math.round(s.word.top - pad);
+      s.displayLeft = Math.round(s.word.left - padX);
+      s.displayTop = Math.round(s.word.top - padY);
 
       const el = s.dom.canvas;
       el.width = cw; el.height = chh;
@@ -770,13 +764,13 @@
       ctxEl.clearRect(0, 0, cw, chh);
       ctxEl.drawImage(canvas, 0, 0);
 
-      const caretX = positions[Math.min(s.caret, positions.length - 1)] || pad;
+      const caretX = positions[Math.min(s.caret, positions.length - 1)] || padX;
       const caret = s.dom.caret;
       caret.style.left = (s.displayLeft + caretX) + 'px';
-      caret.style.top = (s.displayTop + pad) + 'px';
+      caret.style.top = (s.displayTop + padY) + 'px';
       caret.style.height = Math.max(12, targetH) + 'px';
       s.dom.input.style.left = (s.displayLeft + caretX) + 'px';
-      s.dom.input.style.top = (s.displayTop + pad) + 'px';
+      s.dom.input.style.top = (s.displayTop + padY) + 'px';
     },
 
     _moveStampCaret(delta) {
