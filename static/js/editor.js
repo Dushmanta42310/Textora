@@ -675,12 +675,13 @@
       }
       const total = Math.max(1, x - padX);
 
-      // Center within original detected box, but keep a fixed left bias so it doesn't drift right.
+      // Keep original number position. If we auto-added a missing leading ? (OCR bbox started at number),
+      // shift start left by rupee width so digits stay in the same place.
       const wordLeft = Number(s.word.left) || 0;
-      const wordW = Math.max(1, Number(s.word.width) || total);
-      const centered = wordLeft + ((wordW - total) / 2);
-      // bias slightly left of geometric center for amount strings (? + digits)
-      const textStartX = centered - Math.max(1, fontPx * 0.08);
+      let textStartX = wordLeft;
+      if (s.word && s.word._leadingRupeeAdded && /^[\u20B9\u20A8?]/.test(text)) {
+        textStartX = wordLeft - widthForChar('\u20B9');
+      }
       const cw = Math.max(8, Math.ceil(total + padX * 2));
       const chh = Math.max(8, Math.ceil(targetH + padY * 2));
       const canvas = document.createElement('canvas');
