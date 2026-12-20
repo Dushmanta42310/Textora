@@ -794,15 +794,18 @@
         (async () => {
           let off = this._getBackgroundCanvas();
           if (!off) return;
-          // Clean original word area; extend only to the right if replacement is wider (avoids wiping neighbors).
+          // Clean original word area + new stamp area (prevents overlap/ghost edges).
           const orig = s.restore ? { left: s.restore.x, top: s.restore.y, width: s.restore.w, height: s.restore.h }
             : { left: Math.floor(s.word.left - 2), top: Math.floor(s.word.top - 2), width: Math.ceil(s.word.width + 4), height: Math.ceil(s.word.height + 4) };
-          const newRight = Math.ceil(s.displayLeft + s.canvas.width);
+          const destLeft = Math.floor(Math.min(orig.left, s.displayLeft));
+          const destTop = Math.floor(Math.min(orig.top, s.displayTop));
+          const destRight = Math.ceil(Math.max(orig.left + orig.width, s.displayLeft + s.canvas.width));
+          const destBottom = Math.ceil(Math.max(orig.top + orig.height, s.displayTop + s.canvas.height));
           const cleanRect = {
-            left: Math.max(0, Math.floor(orig.left)),
-            top: Math.max(0, Math.floor(orig.top)),
-            width: Math.min(this.baseWidth - Math.max(0, Math.floor(orig.left)), Math.max(orig.width, newRight - Math.floor(orig.left))),
-            height: Math.min(this.baseHeight - Math.max(0, Math.floor(orig.top)), Math.ceil(orig.height))
+            left: Math.max(0, destLeft),
+            top: Math.max(0, destTop),
+            width: Math.min(this.baseWidth - Math.max(0, destLeft), Math.max(1, destRight - destLeft)),
+            height: Math.min(this.baseHeight - Math.max(0, destTop), Math.max(1, destBottom - destTop))
           };
           const inpainted = await this._inpaintRegions([cleanRect], 1);
           if (inpainted) {
