@@ -365,9 +365,8 @@
       try {
         const raw = String(word.text || '');
         const hasRupee = /^[\u20B9\u20A8?]/.test(raw);
-        const looksNumeric = /[0-9]/.test(raw);
-        // Only attempt when text already indicates rupee OR number is missing a likely currency symbol.
-        if (!hasRupee && !looksNumeric) return null;
+        // Only when OCR already indicates rupee symbol is present/missing from this word.
+        if (!hasRupee) return null;
         if (Array.isArray(word.glyphs) && word.glyphs.some(g => g && isFinite(g.width) && (g.char === '\u20B9' || g.char === '?' || g.char === '\u20A8'))) return null;
         const leftBound = Number(word.left) || 0;
         const topBound = Number(word.top) || 0;
