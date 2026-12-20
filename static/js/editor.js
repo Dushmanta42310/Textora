@@ -710,16 +710,20 @@
         if (ch === '₹' || ch === '₨' || ch === '€' || ch === '£' || ch === '¥') return true;
         return /[^\u0000-\u024F\u1E00-\u1EFF]/.test(ch);
       };
+      const fontForChar = (ch) => {
+        if (needsFallback(ch)) return fallbackFont;
+        const w = measure.measureText(ch).width;
+        if (w < 0.5 && String(ch).trim()) return fallbackFont;
+        return font;
+      };
+      const widthForChar = (ch) => {
+        const use = fontForChar(ch);
+        const ctxm = (use === font) ? measure : (() => { const c = document.createElement('canvas').getContext('2d'); c.font = use; c.textBaseline = 'alphabetic'; return c; })();
+        const w = ctxm.measureText(ch).width;
+        return Math.max(1, w || (fontPx * 0.5));
+      };
       for (let i = 0; i < chars.length; i++) {
-        const ch = chars[i];
-        let w = measure.measureText(ch).width;
-        if (needsFallback(ch) || (w < 0.5 && ch.trim())) {
-          const sym = document.createElement('canvas').getContext('2d');
-          sym.font = fallbackFont;
-          const sw = sym.measureText(ch).width;
-          if (sw > w) w = sw;
-        }
-        x += Math.max(1, w);
+        x += widthForChar(chars[i]);
         positions.push(x);
       }
       const total = Math.max(1, x - padX);
@@ -748,7 +752,7 @@
       for (let i = 0; i < chars.length; i++) {
         const ch = chars[i];
         const px = positions[i];
-        ctx.font = (needsFallback(ch) || (measure.measureText(ch).width < 0.5 && ch.trim())) ? fallbackFont : font;
+        ctx.font = fontForChar(ch);
         ctx.fillText(ch, px, baselineY);
       }
 
