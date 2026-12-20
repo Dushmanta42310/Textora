@@ -15,13 +15,13 @@
     let symbols = null;
     if (Array.isArray(w.symbols) && w.symbols.length) {
       symbols = w.symbols
-        .filter(s => s && s.text && s.bbox)
+        .filter(s => s && s.text != null && String(s.text).trim() !== '' && s.bbox)
         .map(s => ({
           text: s.text,
           left: s.bbox.x0,
           top: s.bbox.y0,
-          width: s.bbox.x1 - s.bbox.x0,
-          height: s.bbox.y1 - s.bbox.y0,
+          width: Math.max(1, s.bbox.x1 - s.bbox.x0),
+          height: Math.max(1, s.bbox.y1 - s.bbox.y0),
           baseline: s.baseline ? (s.baseline.y0 + s.baseline.y1) / 2 : null,
           confidence: s.confidence || 0
         }));
@@ -31,15 +31,23 @@
     if (!text && symbols && symbols.length) {
       text = symbols.map(s => String(s.text || '')).join('').trim();
     }
+    // If Tesseract missed a leading currency/special symbol but symbols captured it, prefer symbols text.
+    if (symbols && symbols.length) {
+      const symText = symbols.map(s => String(s.text || '')).join('').trim();
+      if (symText && symText !== text) {
+        const hasSpecial = /[^\w\s]/.test(symText);
+        if (hasSpecial && !/[^\w\s]/.test(text)) text = symText;
+      }
+    }
     const baseline = w.baseline ? (w.baseline.y0 + w.baseline.y1) / 2 : bbox.y1 - 2;
     return {
       text: text,
       left: bbox.x0,
       top: bbox.y0,
-      width: bbox.x1 - bbox.x0,
-      height: bbox.y1 - bbox.y0,
-      confidence: w.confidence || 0,
-      symbols: symbols,
+      width: Math.max(1, bbox.x1 - bbox.x0),
+      height: Math.max(1, bbox.y1 - bbox.y0),
+      confidence: Number(w.confidence) || 0,
+      symbols: symbols && symbols.length ? symbols : null,
       baseline: baseline,
       fontKey: [w.font_id, w.font_name, w.font_size, !!w.is_bold, !!w.is_italic].join('|'),
       fontName: w.font_name || '',
@@ -80,8 +88,15 @@
             });
           }
           const items = words
-            .filter(w => (w.text || '').trim() && (w.confidence || 0) > 20 && w.bbox && (w.bbox.x1 - w.bbox.x0) >= 4 && (w.bbox.y1 - w.bbox.y0) >= 6)
-            .map(mapWord);
+            .map(mapWord)
+            .filter(w => {
+              if (!w || !w.text) return false;
+              const conf = Number(w.confidence) || 0;
+              // keep low-confidence but real words/symbols; discard obvious noise
+              if (conf < 5 && w.text.length <= 1) return false;
+              if (w.width < 2 || w.height < 4) return false;
+              return true;
+            });
           this.lastResults = items;
           this.renderResults(items, auto);
           if (!auto) {
